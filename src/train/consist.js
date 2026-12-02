@@ -5,24 +5,24 @@
 // +Z forward (direction of travel), +Y up, +X to the left when facing forward (the sun side).
 import * as THREE from 'three/webgpu';
 
-export const GAP = 0.5;
+export const GAP = 0.25;
 export const VEHICLE_SPECS = {
-  loco: { length: 13.6, pivotFront: 2.9, pivotRear: 10.2 },
-  tender: { length: 7.4, pivotFront: 1.6, pivotRear: 5.8 },
-  coach: { length: 20.0, pivotFront: 3.4, pivotRear: 16.6 },
+  loco: { length: 22.5, pivotFront: 5.2, pivotRear: 17.3 },
+  tail: { length: 22.5, pivotFront: 5.2, pivotRear: 17.3 },
+  coach: { length: 19.25, pivotFront: 0.7, pivotRear: 18.55 },
 };
-export const CONSIST = ['loco', 'tender', 'coach', 'coach', 'coach', 'coach', 'coach'];
+export const CONSIST = ['loco', ...Array(8).fill('coach'), 'tail'];
 /** Which vehicle carries the fully furnished saloon and the window-seat camera. */
 export const CAMERA_COACH = 3;
 
-// Points on the engine, in the locomotive's local frame (its length is 13.6 m, so z runs -6.8..6.8).
-// The model must put its chimney, valves, whistle and cylinders exactly here; steam and sound use them.
+// Points in the lead vehicle's local frame.
+// The legacy steam effects use these anchors. The tunnel lighting uses headlamp.
 export const LOCO_ANCHORS = {
   chimney: [0, 4.12, 4.85],          // top lip of the chimney
   safetyValves: [0, 3.98, -0.9],
   whistle: [0.3, 3.95, -2.35],
   cylinderCocks: [[1.12, 0.55, 5.3], [-1.12, 0.55, 5.3]],
-  headlamp: [0, 1.95, 6.85],
+  headlamp: [0, 1.7, 10.7],
   cabGlow: [0, 2.45, -4.9],          // firebox light inside the cab
 };
 

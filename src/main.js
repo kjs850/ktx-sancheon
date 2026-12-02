@@ -29,16 +29,11 @@ import { clamp } from './core/math.js';
 
 const params = new URLSearchParams(location.search);
 const HUD = params.get('hud') !== '0';
-const MAX_SPEED = 36;
-const CRUISE = 18;
-// Low on the shadow side, just behind the engine, looking up the line into the low sun: the engine holds
-// the right third with the glow over its chimney, and behind it a strip of wheat, a broken line of
-// poplars, a green crop, the lake and the ridges step away. The lens rides a few metres beyond the reach
-// of the train's shadow, so its edge runs across the standing wheat in the foreground. No telegraph pole
-// crosses the engine while the take plays.
+const MAX_SPEED = 83.33;
+const CRUISE = 61.11;
 const OPENING = {
-  seed: 5, side: -1, back: 13, lat0: 19, lat1: 17.2, up0: 3.5, up1: 3.15, along0: -15.5, along1: -18,
-  fov: 33, place: [0.65, 0.44, 0.675, 0.455], clear: 2.2, sight: 0.5, crop: 1.7, clearPoles: [1640, 2160],
+  seed: 5, side: 1, back: 11, lat0: 27, lat1: 25, up0: 5.4, up1: 5.0, along0: 30, along1: 27,
+  fov: 37, place: [0.62, 0.52, 0.62, 0.51], clear: 2.6, sight: 0.8, crop: 1.5,
 };
 
 const log = (...args) => console.log('[ride]', ...args);
@@ -156,7 +151,7 @@ async function boot() {
   function step(dt) {
     state.time += dt;
     const throttle = controls?.throttle ?? 0;
-    if (throttle) state.speed = clamp(state.speed + throttle * 7.5 * dt, 0, MAX_SPEED);
+    if (throttle) state.speed = clamp(state.speed + throttle * 1.3 * dt, 0, MAX_SPEED);
 
     cameraman.update(camContext(), dt);
     state.sFront += state.speed * dt;

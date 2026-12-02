@@ -3,7 +3,7 @@
 // All positions are true world coordinates; the cameraman applies the floating origin.
 import * as THREE from 'three/webgpu';
 import { clamp, lerp, smoothstep, smootherstep } from '../core/math.js';
-import { CAMERA_COACH, COACH, RAIL_JOINT, VEHICLE_SPECS } from '../train/consist.js';
+import { CAMERA_COACH, COACH } from '../train/consist.js';
 import { TUNNEL_CROWN, MILE_QUARTER, POLE_SPACING } from '../world/config.js';
 import { hashFloat } from '../core/rng.js';
 
@@ -54,7 +54,7 @@ export function createShots({ world, consist }) {
   const CHASE_ANCHOR = 5;                    // metres behind the front buffer: the point held on the third
   const drone = {
     id: 'drone', label: 'Drone chase', minTime: 7, maxTime: 10,
-    fits: (c) => !inTunnelBetween(c.sFront - 90, c.sFront + c.speed * 10 + 45),
+    fits: (c) => !inTunnelBetween(c.sFront - consist.length, c.sFront + c.speed * 10 + 45),
     place(c) {
       for (let s = c.sFront + 260; s < c.sFront + 6000; s += 70) if (drone.fits({ sFront: s, speed: c.speed })) return s;
       return null;
@@ -395,12 +395,12 @@ export function createShots({ world, consist }) {
           if (variant === 0) {
             // In the window seat: over the table to the sunlit chair facing, the country sliding by beside it.
             eye.set(side * (0.6 - 0.03 * u), COACH.floorY + 1.25 + breathe, zk + 0.9 - 0.12 * u);
-            aim.set(side * (1.08 - 0.03 * u), 2.14 + breathe, zk - 0.98 + 0.16 * u);
+            aim.set(side * (1.42 - 0.03 * u), 2.48 + breathe, zk - 0.46 + 0.16 * u);
           } else {
             // Across the aisle: one table, its lamp and the sunlit armchair against the window. The lens sits
             // at a seated eye and looks nearly level, so the country and its sky fill the upper frame.
             eye.set(-side * (0.4 - 0.08 * u), COACH.floorY + 1.31 + breathe, zk + 0.8 - 0.12 * u);
-            aim.set(side * 1.0, 2.295 + breathe * 0.5, zk - 0.62 + 0.12 * u);
+            aim.set(side * 1.22, 2.48 + breathe * 0.5, zk - 0.39 + 0.12 * u);
           }
           consist.localToWorld(CAMERA_COACH, eye.x, eye.y, eye.z, out.position);
           consist.localToWorld(CAMERA_COACH, aim.x, aim.y, aim.z, out.target);
@@ -585,40 +585,20 @@ export function createShots({ world, consist }) {
     },
   };
 
-  // ---------------------------------------------------------------- the driver's view (C)
-  // The cab's front windows are two small dark ports, so the road is watched as drivers watched it: from the
-  // left side of the cab, head out past the side sheet, looking along the boiler. Locomotive frame: +x is the
-  // left, y is above the rail head, +z is forward. The eye is a standing man's height over the footplate, far
-  // enough out (0.4 m) to see past the cab front, well inside the nearest platform edge (2.35 m).
-  const CAB_EYE = [1.74, 3.18, -4.92];
-  const CAB_AIM = [0.9, 2.05, 6.0];
-  // metres from the front buffer to the driving axle under the cab: the one whose rail joints are felt
-  const CAB_AXLE = VEHICLE_SPECS.loco.length / 2 + 3.15;
+  // Travel just above the windscreen for the driver's forward view.
   const cab = {
-    id: 'cab', label: "Driver's cab", minTime: 8, maxTime: 10,
+    id: 'cab', label: 'Driver’s view', minTime: 8, maxTime: 10,
     fits: () => true,
     place: (c) => c.sFront,
-    create(c, rng) {
-      const seed = rng.range(0, 100);
+    create() {
       return {
-        look: { yaw: 2.4, pitch: 0.7 },
+        look: { yaw: 0, pitch: 0.15 },
         update(ctx, dt, t, out) {
-          const pace = Math.min(1, ctx.speed / 18);
-          // a knock from each joint, in step with the clack: the same arc positions the sound uses
-          const past = (((ctx.sFront - CAB_AXLE) % RAIL_JOINT) + RAIL_JOINT) % RAIL_JOINT;
-          const since = past / Math.max(3, ctx.speed);
-          const knock = pace * Math.exp(-since / 0.13) * Math.sin(since * Math.PI * 12);
-          // the slow roll of the engine on its springs, and a fine tremor over it
-          const x = pace * (0.014 * noise.noise1(t * 0.85, seed) + 0.0025 * noise.noise1(t * 7.1, seed + 1));
-          const y = pace * (0.008 * noise.noise1(t * 1.35, seed + 2) + 0.0025 * noise.noise1(t * 10.7, seed + 3)) + 0.007 * knock
-            + 0.0015 * Math.sin(t * 1.7);
-          consist.localToWorld(0, CAB_EYE[0] + x, CAB_EYE[1] + y, CAB_EYE[2], out.position);
-          // the head steadies itself: the aim follows only part of what the body does
-          consist.localToWorld(0, CAB_AIM[0] + x * 0.4, CAB_AIM[1] + y * 0.4, CAB_AIM[2], out.target);
+          consist.localToWorld(0, 0.14, 3.72, 8.55, out.position);
+          consist.pointAlong(ctx.sFront + 110, 0, 0, 0.95, out.target);
           out.up.set(0, 1, 0).applyQuaternion(consist.vehicles[0].quaternion);
-          out.roll = pace * (0.0045 * noise.noise1(t * 0.7, seed + 4)) + 0.0012 * knock;
-          out.fov = 58;
-          out.near = 0.06;
+          out.fov = 59;
+          out.near = 0.1;
         },
       };
     },

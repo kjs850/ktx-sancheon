@@ -300,7 +300,7 @@ export function createTerrain(layout, track, noise) {
   }
 
   // ---- farmland patchwork ----
-  // Field kinds: 0 standing wheat, 1 pasture, 2 stubble, 3 plough, 4 hay meadow, 5 green crop.
+  // Field kinds: 0 standing wheat, 1 pasture, 2 stubble, 3 plough, 4 hay meadow, 5 green crop, 6 rice paddies.
   const FC = Math.cos(0.23), FS = Math.sin(0.23);
   const field = { id: 0, kind: 0, edge: 0, tint: 0, hedge: false, track: false, row: 0 };
 
@@ -310,17 +310,18 @@ export function createTerrain(layout, track, noise) {
     if (z <= o.z0 || z >= o.z1) return false;
     const d = x - track.X(z);
     if (d <= o.near || d >= o.far) return false;
-    const ends = Math.min(z - o.z0, o.z1 - z);
-    const sunSide = d >= 0;
-    const green = d >= o.green;
-    const toLane = Math.abs(d - o.lane), toGreen = Math.abs(d - o.green), toHedge = Math.abs(d - o.hedge);
-    field.id = green ? -3 : sunSide ? -2 : -1;
-    field.kind = green ? 5 : 0;
-    field.tint = green ? 0.45 : sunSide ? 0.28 : 0.8;
-    field.row = sunSide ? 0 : 1;
-    field.edge = Math.min(ends, d - o.near, o.far - d, sunSide ? Math.min(toLane + 0.9, toGreen + 1.9, toHedge) : 99);
-    field.hedge = toHedge < Math.min(toLane, toGreen) && ends > 4;
-    field.track = sunSide && toLane <= Math.min(toHedge, toGreen);
+    const row = Math.floor((z - o.z0) / 45);
+    const cross = d + 2.2 * (row % 2);
+    const col = Math.floor(cross / 21);
+    const alongCell = (z - o.z0) - row * 45;
+    const acrossCell = cross - col * 21;
+    field.id = -10 - row * 20 - col;
+    field.kind = 6;
+    field.tint = hashFloat(row, col, 16);
+    field.row = 0;
+    field.edge = Math.min(alongCell, 45 - alongCell, acrossCell, 21 - acrossCell, d - o.near, o.far - d);
+    field.hedge = false;
+    field.track = alongCell < 2 || alongCell > 43;
     return true;
   }
 
@@ -418,6 +419,7 @@ export function createTerrain(layout, track, noise) {
     wheatA: lin(0xc49a44), wheatB: lin(0xd9b862), wheatC: lin(0xab8234),
     pasture: lin(0x566a26), pastureB: lin(0x758032),
     stubble: lin(0xc2a268), plough: lin(0x5a4532), meadow: lin(0x817f36),
+    rice: lin(0x73823d), riceDark: lin(0x3f612e),
     beet: lin(0x45581f), beetB: lin(0x5d6a24),
     verge: lin(0x77743a), dry: lin(0xa88f52), soil: lin(0x6f5a43),
     forest: lin(0x363018), forestMoss: lin(0x45431d), farForest: lin(0x27321d),
@@ -445,13 +447,14 @@ export function createTerrain(layout, track, noise) {
     const farOpen = smoothstep(900, 600, ad);
     w[0] = 0; w[1] = 0; w[2] = 0; w[3] = 0; e[0] = 0; e[1] = 0; e[2] = 0;
     // Stubble shows its rows plainly, plough furrows nearly as much, standing wheat only faintly.
-    let rows = kind === 2 ? 1 : kind === 3 ? 0.9 : kind === 0 ? 0.3 : kind === 5 ? 0.55 : 0;
+    let rows = kind === 2 ? 1 : kind === 3 ? 0.9 : kind === 0 ? 0.3 : kind === 6 ? 0.92 : kind === 5 ? 0.55 : 0;
 
     if (kind === 0) { mix3(c, COL.wheatA, fld.tint > 0.5 ? COL.wheatB : COL.wheatC, Math.abs(fld.tint - 0.5) * 1.6); w[1] = 1; }
     else if (kind === 1) { mix3(c, COL.pasture, COL.pastureB, fld.tint); w[0] = 1; }
     else if (kind === 2) { mix3(c, COL.stubble, COL.dry, fld.tint * 0.6); w[1] = 0.25; w[0] = 0.25; }
     else if (kind === 3) { mix3(c, COL.plough, COL.soil, fld.tint * 0.7); }
     else if (kind === 5) { mix3(c, COL.beet, COL.beetB, fld.tint); w[0] = 1; }
+    else if (kind === 6) { mix3(c, COL.riceDark, COL.rice, fld.tint); w[0] = 0.73; }
     else { mix3(c, COL.meadow, COL.dry, fld.tint); w[0] = 0.9; }
 
     // Field margins and cart tracks.

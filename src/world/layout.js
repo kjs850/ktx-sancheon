@@ -19,9 +19,9 @@ const OPENING = [
   ['viaduct', 840], ['fields', 620], ['town', 640], ['river', 480],
 ];
 
-const NAMES_A = ['Ash', 'Elm', 'Mill', 'Kings', 'Alder', 'Raven', 'Stone', 'Otter', 'Hollin', 'Brack', 'Wick', 'Thorn', 'Marl', 'Fern', 'Gold', 'Harrow', 'Linden', 'Cray', 'Wren', 'Birch'];
-const NAMES_B = ['ford', 'combe', 'bury', 'wick', 'stead', 'ley', 'brook', 'mere', 'holt', 'by', 'dale', 'worth', 'field', 'gate', 'moor', 'thorpe'];
-const NAMES_C = ['', '', '', ' Halt', ' Junction', ' Road', ' Vale', ' St. Anne'];
+const NAMES_A = ['솔', '송', '온', '가람', '해', '청', '서', '금', '동', '은', '매', '율', '소', '백', '한', '달', '연', '새', '남', '도'];
+const NAMES_B = ['천', '리', '나루', '곡', '원', '정', '강', '호', '재', '평', '들', '골', '산', '벌', '포', '교'];
+const NAMES_C = ['', '', '', '', '중앙', '', '', '북'];
 
 export function createLayout(seed) {
   const segments = [];

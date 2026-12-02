@@ -6,10 +6,8 @@ import { smoothstep, clamp } from '../core/math.js';
 import { createGraph } from './graph.js';
 import { createListener, attenuate, ramp } from './spatial.js';
 import { random as seeded } from './dsp.js';
-import { createRails } from './layers/rails.js';
-import { createLoco } from './layers/loco.js';
+import { createTraction } from './layers/traction.js';
 import { createRolling } from './layers/rolling.js';
-import { createWhistle } from './layers/whistle.js';
 import { createAmbience } from './layers/ambience.js';
 import { createCabin } from './layers/cabin.js';
 
@@ -28,10 +26,8 @@ export function createEngine(audio, { bank, world, consist, output = audio.desti
   const { track, terrain, layout } = world;
   const shared = { world, consist, random, record };
 
-  const rails = createRails(graph, shared);
-  const loco = createLoco(graph, shared);
+  const traction = createTraction(graph, consist);
   const rolling = createRolling(graph, shared);
-  const whistle = createWhistle(graph, shared);
   const ambience = createAmbience(graph, shared);
   const cabin = createCabin(graph, shared);
   const listener = createListener();
@@ -50,7 +46,6 @@ export function createEngine(audio, { bank, world, consist, output = audio.desti
   let hold = 0;
   let fastUntil = 0;
   let nextSurvey = 0;
-  let welcomed = false;
   let resyncs = 0;
 
   /** The slower questions about the surroundings, asked a few times a second. */
@@ -97,14 +92,13 @@ export function createEngine(audio, { bank, world, consist, output = audio.desti
     let jumped = pendingJump || previous === null;
     if (!jumped && Math.abs(frame.sFront - previous.sFront - frame.speed * dt) > 5) jumped = true;
     let resync = false;
-    let stalled = false;
     if (gameClock === null || jumped) gameClock = now;
     else {
       gameClock += dt;
       const error = now - gameClock;
       if (error > LOST || error < RACING) { gameClock = now; resync = true; resyncs++; }
       // The ride clamps its time step, so time lost to a stalled frame never comes back: take it at once.
-      else if (error > CATCH_UP) { gameClock = now; stalled = true; }
+      else if (error > CATCH_UP) gameClock = now;
       // Otherwise follow the audio clock gently: its coarse steps must not shake the rhythm.
       else gameClock += error * 0.04;
     }
@@ -122,22 +116,14 @@ export function createEngine(audio, { bank, world, consist, output = audio.desti
     S.fresh = jumped;
 
     if (jumped || resync || cut) {
-      rails.cancel(now);
-      loco.cancel(now);
-      rails.reset(frame.sFront);
-      loco.reset(frame.sFront);
       // After a break in time, wait for the two clocks to agree before queueing anything new.
       if (jumped || resync) hold = now + 0.025;
-    } else if (stalled) {
-      rails.requeue(now);
-      loco.requeue(now);
     }
     if (jumped || cut) {
       listener.cut();
       fastUntil = now + 0.3;
       nextSurvey = 0;
     }
-    if (jumped && previous !== null) whistle.teleport(now);
     S.tau = now < fastUntil ? 0.018 : 0.06;
 
     const accel = !previous || jumped || dt < 1e-4 ? 0 : clamp((frame.speed - previous.speed) / dt, -12, 12);
@@ -193,18 +179,10 @@ export function createEngine(audio, { bank, world, consist, output = audio.desti
     ramp(graph.ambGain.gain, glass ? 0.5 : 1, now, S.tau);
 
     S.running = speed > 0.35 && now >= hold;
-    rails.update(S);
-    loco.update(S);
+    traction.update(S);
     rolling.update(S);
     cabin.update(S);
     ambience.update(S);
-    whistle.update(S);
-    if (cut) whistle.cut(cutId, S);
-    if (!welcomed && S.running) {
-      welcomed = true;
-      whistle.welcome(S);
-    }
-
     previous = { sFront: frame.sFront, speed: frame.speed, curvature: S.curvature };
   }
 
@@ -220,12 +198,9 @@ export function createEngine(audio, { bank, world, consist, output = audio.desti
       graph.master.gain.cancelScheduledValues(now);
       graph.master.gain.setTargetAtTime(value * MASTER_LEVEL, now, tau);
     },
-    whistle(kind = 'viaduct', delay = 0.1) { whistle.play(kind, delay, S); },
     bird(species, delay = 0.05) { ambience.sing(species, S, delay); },
     stats: () => ({
-      clacks: rails.scheduled, chuffs: loco.scheduled, whistles: whistle.calls, liveClacks: rails.live, resyncs,
-      effort: loco.state.effort, tunnel: S.tunnel, bridge: S.bridge, interior: S.interior, speed: S.v,
+      resyncs, tunnel: S.tunnel, bridge: S.bridge, interior: S.interior, speed: S.v,
     }),
-    axles: rails.axles,
   };
 }

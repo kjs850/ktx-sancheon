@@ -6,7 +6,8 @@ import { createMaterials } from './materials.js';
 import { createHelpers } from './util.js';
 import { Writer } from './writer.js';
 import { createTrackway } from './trackway.js';
-import { buildViaduct } from './viaduct.js';
+import { buildConcreteViaduct } from './concrete-viaduct.js';
+import { createCatenary } from './catenary.js';
 import { buildRiverBridge } from './riverbridge.js';
 import { buildTunnel } from './tunnel.js';
 import { createTownBuilder } from './town.js';
@@ -189,6 +190,7 @@ export async function create(ctx) {
   const queue = createJobQueue(stats);
   const shared = { ctx, helpers, materials, signs, queue };
   const trackway = createTrackway(shared);
+  const catenary = createCatenary(ctx);
   createKeepers(scene, materials);
   const owned = new Set([materials.built, materials.builtInst, materials.masonry, materials.track, materials.lining,
     materials.wire, materials.ivy, materials.glow, materials.straw, materials.turf, ...materials.signMaterials]);
@@ -216,10 +218,10 @@ export async function create(ctx) {
   }
 
   const town = createTownBuilder(shared);
-  const builders = { viaduct: buildViaduct, river: buildRiverBridge, tunnel: buildTunnel, town: town.build };
+  const builders = { viaduct: buildConcreteViaduct, river: buildRiverBridge, tunnel: buildTunnel, town: town.build };
   const lineside = createLineside(shared, town.prefabs);
 
-  const cab = new THREE.Vector3(), head = new THREE.Vector3();
+  const head = new THREE.Vector3();
   const { layout, terrain } = ctx.world;
   let tunnelCheck = 0, nearTunnel = null;
 
@@ -249,12 +251,11 @@ export async function create(ctx) {
     u.zIn.value = nearTunnel ? nearTunnel[0] - frame.originZ : 1e7;
     u.zOut.value = nearTunnel ? nearTunnel[1] - frame.originZ : 1e7 + 1;
     const { consist } = ctx;
-    consist.localToWorld(0, ...LOCO_ANCHORS.cabGlow, cab);
     consist.localToWorld(0, ...LOCO_ANCHORS.headlamp, head);
     const z = consist.vehicles[0].position.z;
     const inside = nearTunnel && z > nearTunnel[0] - 4 && z < nearTunnel[1] + 4;
     u.engine.value = inside ? 1 : 0;
-    u.cab.value.set(cab.x, cab.y, cab.z - frame.originZ);
+    u.cab.value.set(1e7, 1e7, 1e7);
     u.head.value.set(head.x, head.y, head.z - frame.originZ);
   }
 
@@ -345,6 +346,7 @@ export async function create(ctx) {
       queue.flushNear(frame.cameraTrue.z, 650, 24);
     },
     addChunk(data) {
+      catenary.addChunk(data);
       const t = performance.now();
       sunlitCutting(ctx.world, data);     // first: the track, the train and the planting all read it
       queue.add(`chunk:${data.index}`, trackway.add(data), (data.index + 0.5) * 200);
@@ -355,6 +357,7 @@ export async function create(ctx) {
       stats.maxAddChunk = Math.max(stats.maxAddChunk, performance.now() - t);
     },
     removeChunk(index) {
+      catenary.removeChunk(index);
       queue.cancel(`chunk:${index}`);
       queue.cancel(`line:${index}`);
       trackway.remove(index);

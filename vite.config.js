@@ -12,7 +12,8 @@ const only = process.env.MODULES ? process.env.MODULES.split(',').map((s) => s.t
 const stub = path.join(root, 'src/modules/stub.js');
 
 const alias = Object.fromEntries(MODULES.map((name) => {
-  const entry = path.join(root, `src/${name}/index.js`);
+  const filename = { train: 'sancheon.js', effects: 'countryside.js' }[name] ?? 'index.js';
+  const entry = path.join(root, 'src', name, filename);
   const use = (!only || only.includes(name)) && fs.existsSync(entry) ? entry : stub;
   return [`@mod/${name}`, use];
 }));

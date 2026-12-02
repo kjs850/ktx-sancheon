@@ -172,7 +172,7 @@ export function createFilm({ renderer, post, world, camera, cameraman, streamer,
           params, camera: { quaternion: quaternion.fromArray(f.quaternion) }, cameraTrue: position.fromArray(f.camera),
         });
         // In the ride the engine holds back if it whistled a moment ago; a take that asks for its horn gets it.
-        if (f.horn && engine.stats().whistles === calls) engine.whistle(f.horn, 1.5);
+        if (f.horn && engine.stats().whistles === calls) engine.whistle?.(f.horn, 1.5);
       };
       engine.setLevel(1, 0.05);
       play(frames[0]);

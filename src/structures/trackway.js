@@ -79,7 +79,7 @@ export function createTrackway({ ctx, helpers, materials }) {
   function sleeperGeometry() {
     const w = new Writer({ aColor: 3, aInfo: 4 });
     const top = SLEEPER_TOP, bottom = SLEEPER_TOP - 0.135;
-    w.set('aColor', ...rgb(0x3d3027)).set('aInfo', KIND.SLEEPER, 0, 5, 0);
+    w.set('aColor', ...rgb(0x858783)).set('aInfo', KIND.SLEEPER, 0, 5, 0);
     const ring = (hx, hz, y) => [[-hx, y, -hz], [hx, y, -hz], [hx, y, hz], [-hx, y, hz]];
     w.hexa(ring(1.28, 0.128, bottom), ring(1.28, 0.128, top - 0.022), { top: true, bottom: true });
     w.hexa(ring(1.28, 0.128, top - 0.022), ring(1.263, 0.106, top), { bottom: true });

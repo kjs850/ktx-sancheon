@@ -1,5 +1,4 @@
-// Everything beside the line in open country: telegraph poles carrying sagging wires, post-and-rail
-// fences, quarter-mile posts, outlying farms, round bales in the stubble and dry-stone walls.
+// Fences, distance markers, outlying farms, bales and walls in the open countryside.
 // Each chunk plans its own items once; a few instanced meshes are then re-packed with whatever lies
 // within reach of the camera (the near ones casting shadows).
 import * as THREE from 'three/webgpu';
@@ -12,35 +11,9 @@ import { instancedPrefab, fillInstances } from './instances.js';
 import { hashFloat } from '../core/rng.js';
 import { terrainSampler } from '../vegetation/ground.js';
 import { CHUNK_LEN, OPENING_STRETCH } from '../world/config.js';
-import { MILE_QUARTER, POLE_SPACING } from '../world/config.js';
+import { MILE_QUARTER } from '../world/config.js';
 
-const POLE_D = 6.75;
 const FENCE_SPACING = 2.7;
-// wire attachment points on a pole head: [across, below the top]
-const WIRES = [[-0.74, -0.2], [-0.38, -0.2], [0.38, -0.2], [0.74, -0.2], [-0.58, -0.72], [0.58, -0.72]];
-
-// ------------------------------------------------------------------------------------ prefabs
-function poleGeometry() {
-  const w = builtWriter();
-  paint(w, KIND.TIMBER, 0x55463a);
-  w.cylinder(0, -12.5, 0, 0.155, 0.1, 12.5, 7, { cap: true });
-  for (const [y, half] of [[-0.34, 0.92], [-0.86, 0.74]]) {
-    paint(w, KIND.TIMBER, 0x4a3d31);
-    w.cube(0, y, 0.1, half * 2, 0.1, 0.085);
-    paint(w, KIND.IRON, 0x2a2a28);
-    for (const s of [-1, 1]) w.beam([s * half * 0.55, y - 0.04, 0.11], [s * 0.06, y - 0.42, 0.11], 0.03);
-  }
-  for (const [x, y] of WIRES) {
-    paint(w, KIND.IRON, 0x202020);
-    w.cube(x, y - 0.075, 0.1, 0.024, 0.09, 0.024);
-    paint(w, KIND.PAINT, 0xd8ddd6);
-    w.cylinder(x, y - 0.05, 0.1, 0.042, 0.036, 0.075, 6);
-    w.cylinder(x, y + 0.025, 0.1, 0.026, 0.018, 0.03, 6);
-  }
-  paint(w, KIND.IRON, 0x33312c);
-  w.cylinder(0, 0, 0, 0.115, 0.04, 0.09, 7);
-  return w.geometry();
-}
 
 function fencePostGeometry() {
   const w = builtWriter();
@@ -330,7 +303,6 @@ export function createLineside({ ctx, helpers, materials }, housePrefabs) {
   const straw = strawMaterial(ctx);
   const grit = gritMaterial(ctx);
   const rings = [
-    ring('poles', 'poles', poleGeometry(), null, { capNear: 24, capFar: 90, near: 190, far: 1500 }),
     ring('posts', 'posts', fencePostGeometry(), null, { capNear: 220, capFar: 900, near: 110, far: 520 }),
     ring('rails', 'rails', fenceRailGeometry(), null, { capNear: 440, capFar: 1800, near: 110, far: 520 }),
     ring('mileposts', 'miles', milepostGeometry(), null, { capNear: 0, capFar: 16, near: 0, far: 700 }),
@@ -342,31 +314,7 @@ export function createLineside({ ctx, helpers, materials }, housePrefabs) {
     ...housePrefabs.map((g, v) => ring(`farm-${v}`, `farm${v}`, g, null, { capNear: 6, capFar: 24, near: 330, far: 2300 })),
   ];
 
-  // ---- wires: a strip template instanced once per span ----
-  const WIRE_CAP = 360;
-  const wireGeometry = new THREE.InstancedBufferGeometry();
-  {
-    const N = 12;
-    const pos = [], idx = [];
-    for (let i = 0; i <= N; i++) for (const s of [-1, 1]) pos.push(i / N, s, 0);
-    for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
-    wireGeometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    wireGeometry.setIndex(idx);
-  }
-  const wireA = new THREE.InstancedBufferAttribute(new Float32Array(WIRE_CAP * 4), 4);
-  const wireB = new THREE.InstancedBufferAttribute(new Float32Array(WIRE_CAP * 4), 4);
-  wireGeometry.setAttribute('iA', wireA);
-  wireGeometry.setAttribute('iB', wireB);
-  wireGeometry.instanceCount = 0;
-  const wires = new THREE.Mesh(wireGeometry, materials.wire);
-  wires.name = 'telegraph-wires';
-  wires.frustumCulled = false;
-  wires.matrixAutoUpdate = false;
-  wires.visible = false;
-  scene.add(wires);
-
   // ---------------------------------------------------------------- planning
-  const poleCache = new Map();
   function spanNear(z, margin) {
     for (const dz of [-margin, 0, margin]) {
       const state = terrain.lineStateAt(z + dz);
@@ -383,31 +331,6 @@ export function createLineside({ ctx, helpers, materials }, housePrefabs) {
     return null;
   }
 
-  /** The k-th telegraph pole on the line, or null where the wires go underground. */
-  function pole(k) {
-    let p = poleCache.get(k);
-    if (p !== undefined) return p;
-    const z = k * POLE_SPACING + (hashFloat(k, 301) - 0.5) * 4;
-    const plan = townAt(z, 170);
-    const blocked = spanNear(z, 16)
-      || (plan && plan.side > 0 && Math.abs(z - plan.zc) < 62)
-      || (plan && Math.abs(z - plan.station.crossingZ) < 5);
-    if (blocked) p = null;
-    else {
-      const f = helpers.lineAt(z, {});
-      const x = f.x + f.sx * POLE_D, pz = z + f.sz * POLE_D;
-      const g = terrain.height(x, pz);
-      const level = terrain.waterLevelAt(x, pz);
-      if (level !== null && g < level + 0.2) p = null;
-      else {
-        const top = Math.max(g + 7.3 + hashFloat(k, 302) * 0.45, f.y + 5.3);
-        p = { z: pz, x, y: top, sx: f.sx, sz: f.sz, heading: f.heading, roll: (hashFloat(k, 303) - 0.5) * 0.035, horizon: helpers.horizonTan(x, top - 2, pz), k };
-      }
-    }
-    poleCache.set(k, p);
-    if (poleCache.size > 900) poleCache.delete(poleCache.keys().next().value);
-    return p;
-  }
 
   const FENCE_RUN = 24;                       // shorter stretches than this are not worth fencing
   const fenceOffset = (z, side) => side * (10.1 + 0.8 * Math.sin(z * 0.021 + side * 2) + 0.35 * Math.sin(z * 0.0067 + side));
@@ -499,22 +422,6 @@ export function createLineside({ ctx, helpers, materials }, housePrefabs) {
     const z0 = data.z0, z1 = z0 + CHUNK_LEN;
     const sample = helpers.groundSampler(data);
     const items = record.items;
-
-    // poles and the wires that leave them toward the next pole
-    for (let k = Math.ceil((z0 - 2) / POLE_SPACING); ; k++) {
-      const p = pole(k);
-      if (p === null) { if (k * POLE_SPACING >= z1) break; continue; }
-      if (p.z >= z1) break;
-      if (p.z < z0) continue;
-      items.poles.push({ x: p.x, y: p.y, z: p.z, yaw: p.heading, roll: p.roll, d0: hashFloat(k, 304), d1: p.horizon, d3: 0 });
-      const q = pole(k + 1);
-      if (!q || q.z - p.z > 60) continue;
-      WIRES.forEach(([across, below], i) => {
-        const at = (o) => [o.x + o.sx * across - Math.sin(o.heading) * -0.1, o.y + below + 0.02, o.z + o.sz * across + Math.cos(o.heading) * 0.1];
-        items.wires.push({ a: at(p), b: at(q), sag: 0.72 + hashFloat(k, 310 + i) * 0.34 });
-      });
-    }
-    yield;
 
     // post-and-rail fences in open country: long runs that leave the frame, each closed at its ends by a
     // heavy corner post and a short return into the field, never a stub standing on its own
@@ -739,26 +646,20 @@ export function createLineside({ ctx, helpers, materials }, housePrefabs) {
   const lastPack = new THREE.Vector3(1e9, 0, 1e9);
   let pending = 0;          // index of the next ring to re-pack, or rings.length + 1 when all are done
   let anchorZ = 0;
-  let wireAnchor = 0;
 
-  const KEYS = ['poles', 'posts', 'rails', 'miles', 'bales', 'oldBales', 'toe', 'walls', 'farm0', 'farm1', 'farm2', 'farm3', 'farm4', 'farm5', 'wires'];
+  const KEYS = ['posts', 'rails', 'miles', 'bales', 'oldBales', 'toe', 'walls', 'farm0', 'farm1', 'farm2', 'farm3', 'farm4', 'farm5'];
 
   // Re-packing happens every few seconds for the whole ride, so it works in reused scratch lists: no
   // garbage, no collector pauses.
   const found = [], nearList = [], farList = [];
   const byDistance = (a, b) => a.dist - b.dist;
-  // A composed camera take can ask for a stretch of the pole line to be left out of its frame.
-  let clearPoles = null;
-  const cleared = (z) => clearPoles !== null && z > clearPoles[0] && z < clearPoles[1];
-
   function gather(kind, camera, reach) {
     found.length = 0;
     for (const record of chunks.values()) {
       const dz = Math.max(record.z0 - 260 - camera.z, camera.z - record.z0 - 460, 0);
       if (dz > reach) continue;
       for (const item of record.items[kind]) {
-        if (kind === 'poles' && cleared(item.z)) continue;
-        const dx = item.x - camera.x, ddz = (kind === 'wires' ? item.a[2] : item.z) - camera.z;
+        const dx = item.x - camera.x, ddz = item.z - camera.z;
         const dist = dx * dx + ddz * ddz;
         if (dist < reach * reach) { item.dist = dist; found.push(item); }
       }
@@ -788,31 +689,6 @@ export function createLineside({ ctx, helpers, materials }, housePrefabs) {
     }
   }
 
-  function packWires(camera) {
-    found.length = 0;
-    for (const record of chunks.values()) {
-      for (const span of record.items.wires) {
-        if (cleared(span.a[2]) || cleared(span.b[2])) continue;
-        const dx = span.a[0] - camera.x, dz = span.a[2] - camera.z;
-        const dist = dx * dx + dz * dz;
-        if (dist < 420 * 420) { span.dist = dist; found.push(span); }
-      }
-    }
-    found.sort(byDistance);
-    const n = Math.min(found.length, WIRE_CAP);
-    wireAnchor = anchorZ;
-    const A = wireA.array, B = wireB.array;
-    for (let i = 0; i < n; i++) {
-      const span = found[i], o = i * 4;
-      A[o] = span.a[0]; A[o + 1] = span.a[1]; A[o + 2] = span.a[2] - wireAnchor; A[o + 3] = span.sag;
-      B[o] = span.b[0]; B[o + 1] = span.b[1]; B[o + 2] = span.b[2] - wireAnchor; B[o + 3] = 0.015;
-    }
-    wireA.needsUpdate = wireB.needsUpdate = true;
-    wireGeometry.instanceCount = n;
-    wires.visible = n > 0;
-    origin.anchor(wires, wireAnchor);
-  }
-
   let dirty = true;
 
   return {
@@ -839,17 +715,9 @@ export function createLineside({ ctx, helpers, materials }, housePrefabs) {
     },
     update(frame) {
       const cam = frame.cameraTrue;
-      // A cut into or out of such a take re-packs everything on the spot, where the change cannot be seen.
-      const recomposed = frame.clearPoles !== clearPoles;
-      clearPoles = frame.clearPoles ?? null;
       const urgent = frame.dt === 0 || frame.jumped;
-      // Only the poles and their wires change with it, so only they are packed again on the spot.
-      if (recomposed && !urgent) {
-        packRing(rings[0], lastPack);
-        packWires(lastPack);
-      }
       if (dirty || urgent || Math.hypot(cam.x - lastPack.x, cam.z - lastPack.z) > 28) {
-        if (pending > rings.length || urgent) {
+        if (pending >= rings.length || urgent) {
           pending = 0;
           dirty = false;
           lastPack.copy(cam);
@@ -857,10 +725,9 @@ export function createLineside({ ctx, helpers, materials }, housePrefabs) {
         }
       }
       // one pool per frame keeps the cost of re-packing invisible
-      let budget = urgent ? rings.length + 1 : 1;
-      while (budget-- > 0 && pending <= rings.length) {
-        if (pending === rings.length) packWires(lastPack);
-        else packRing(rings[pending], lastPack);
+      let budget = urgent ? rings.length : 1;
+      while (budget-- > 0 && pending < rings.length) {
+        packRing(rings[pending], lastPack);
         pending++;
       }
     },
@@ -872,8 +739,6 @@ export function createLineside({ ctx, helpers, materials }, housePrefabs) {
           else { mesh.count = mesh.userData.warmCount ?? 0; mesh.castShadow = mesh.userData.warmCast ?? false; }
         }
       }
-      if (on) { wires.userData.warm = wireGeometry.instanceCount; wireGeometry.instanceCount = Math.max(1, wireGeometry.instanceCount); }
-      else wireGeometry.instanceCount = wires.userData.warm ?? 0;
     },
   };
 }
