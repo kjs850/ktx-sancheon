@@ -4,13 +4,12 @@ import { deg } from '../core/math.js';
 export const SEED = 1927;
 export const CHUNK_LEN = 200;            // metres of line per streamed chunk
 export const ORIGIN_STEP = 1024;         // floating origin snaps by this; every world-space pattern must tile in a divisor of it
-export const START_Z = 1675;             // where the opening shot begins: the lake is already in view
+export const START_Z = 1675;
 export const LAYOUT_BEGIN_Z = -2000;
 
-// The first view is composed like a film set: standing wheat from the cinders out on the near side; on the
-// sun side a strip of wheat, a lane with a broken line of poplars whose long shadows rake back across the
-// field, a green crop and a hedge. Lateral figures are metres from the line (+ is the sun side).
-export const OPENING_STRETCH = { z0: 1545, z1: 2110, near: -78, lane: 25, green: 38, hedge: 60.5, far: 64 };
+// Open paddy country at the start, followed by foothills approaching the first tunnel.
+export const OPENING_STRETCH = { z0: 700, z1: 2470, near: -630, far: 630 };
+export const PADDY_DRAIN = { start: 1290, end: 2380, axis: -306, slope: 0.14, waterRel: -2.05 };
 
 // One sun drives sky, light, shadows, haze, water glitter and the baked terrain horizon shadows.
 // Azimuth is measured from +Z (direction of travel) toward +X. Only elevation changes over time.

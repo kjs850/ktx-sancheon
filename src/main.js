@@ -478,6 +478,7 @@ async function boot() {
 
   // The same hook the world-check script drives.
   const PRESETS = {
+    honam: { shot: 'inspect', space: 'train', eye: [94, 94, 57], target: [74, -50, 2], fov: 52, time: 0.16, fromZ: 1810 },
     hero: { shot: 'drone', time: 0.1, at: 1.2, ...OPENING },
     drone: { shot: 'drone', time: 0.12, at: 3, seed: 21, side: -1, base: 4350 },
     trackside: { shot: 'trackside', time: 0.12, at: 'pass', seed: 4, base: 1500 },
@@ -497,7 +498,7 @@ async function boot() {
   };
   window.__ride.presets = PRESETS;
   Object.assign(window.__worldTaste, {
-    cameras:['hero', 'drone', 'trackside', 'bridge', 'interior', 'tunnel-entry', 'tunnel-bore', 'tunnel-ridge', 'tunnel', 'sunset', 'dusk', 'dusk-interior', 'cab', 'dusk-cab', 'motion'],
+    cameras:['honam', 'hero', 'drone', 'trackside', 'bridge', 'interior', 'tunnel-entry', 'tunnel-bore', 'tunnel-ridge', 'tunnel', 'sunset', 'dusk', 'dusk-interior', 'cab', 'dusk-cab', 'motion'],
     setCamera: (name) => window.__ride.compose({ ...PRESETS[name] }),
     setTimeScale: (s) => { state.timeScale = s; },
   });

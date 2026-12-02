@@ -3,7 +3,7 @@
 // Pure JS: runs identically on the main thread and in the chunk workers.
 import { lerp, smoothstep, saturate, lin, mix3 } from '../core/math.js';
 import { hashFloat } from '../core/rng.js';
-import { FORMATION, TUNNEL_COVER, PORTAL_HALF_W, OPENING_STRETCH } from './config.js';
+import { FORMATION, TUNNEL_COVER, PORTAL_HALF_W, OPENING_STRETCH, PADDY_DRAIN } from './config.js';
 import { planTown } from './town.js';
 
 const SEGMENT_REACH = 720;
@@ -73,6 +73,13 @@ export function createTerrain(layout, track, noise) {
     return Math.sqrt(qx * qx + qz * qz) + 0.17 * noise.noise2(x / 96, z / 96) + 0.07 * noise.noise2(x / 29, z / 29);
   }
 
+  // Flatten the close and middle ground across the alluvial plain without flattening the distant foothills.
+  function plainWeight(z, lateral) {
+    const o = OPENING_STRETCH;
+    return smoothstep(o.z0 - 480, o.z0 + 130, z) * smoothstep(o.z1 + 180, o.z1 - 210, z)
+      * (1 - smoothstep(570, 1510, Math.abs(lateral)));
+  }
+
   // ---- landforms ----
   function base(x, z, d, trackY, detail) {
     const ad = Math.abs(d);
@@ -88,7 +95,9 @@ export function createTerrain(layout, track, noise) {
       const crest = noise.ridged(x / 840, z / 840, detail ? 4 : 3);
       h += far * (18 + 235 * (crest > 0.46 ? 0.46 + (crest - 0.46) * 0.45 : crest) * gate);
     }
-    return h;
+    const plain = trackY - 1.38 + 0.84 * noise.noise2(x / 430 + 3.8, z / 390)
+      + 0.24 * noise.noise2(x / 108, z / 140);
+    return lerp(h, plain, plainWeight(z, d));
   }
 
   /** Landforms only: no tunnel cover clamp, no railway earthworks. */
@@ -167,6 +176,13 @@ export function createTerrain(layout, track, noise) {
           h = lerp(h, flat, m);
         }
       }
+    }
+    const drain = PADDY_DRAIN;
+    if (z > drain.start && z < drain.end) {
+      const edge = Math.abs(x - (drain.axis + drain.slope * z));
+      const taper = smoothstep(drain.start, drain.start + 18, z) * smoothstep(drain.end, drain.end - 18, z);
+      const cut = taper * (1 - smoothstep(2.9, 5.9, edge));
+      h = lerp(h, Math.min(h, trackY + drain.waterRel - 0.48), cut);
     }
     return h;
   }
@@ -310,18 +326,20 @@ export function createTerrain(layout, track, noise) {
     if (z <= o.z0 || z >= o.z1) return false;
     const d = x - track.X(z);
     if (d <= o.near || d >= o.far) return false;
-    const row = Math.floor((z - o.z0) / 45);
-    const cross = d + 2.2 * (row % 2);
-    const col = Math.floor(cross / 21);
-    const alongCell = (z - o.z0) - row * 45;
-    const acrossCell = cross - col * 21;
+    const gridZ = z + 0.14 * x - o.z0;
+    const gridX = x - 0.14 * z;
+    const row = Math.floor(gridZ / 58);
+    const cross = gridX + 5 * (row % 3);
+    const col = Math.floor(cross / 32);
+    const alongCell = gridZ - row * 58;
+    const acrossCell = cross - col * 32;
     field.id = -10 - row * 20 - col;
-    field.kind = 6;
+    field.kind = hashFloat(row, col, 18) < 0.075 ? 3 : 6;
     field.tint = hashFloat(row, col, 16);
     field.row = 0;
-    field.edge = Math.min(alongCell, 45 - alongCell, acrossCell, 21 - acrossCell, d - o.near, o.far - d);
+    field.edge = Math.min(alongCell, 58 - alongCell, acrossCell, 32 - acrossCell, d - o.near, o.far - d);
     field.hedge = false;
-    field.track = alongCell < 2 || alongCell > 43;
+    field.track = row % 3 === 0 && (alongCell < 1.7 || alongCell > 56.3);
     return true;
   }
 
@@ -349,11 +367,11 @@ export function createTerrain(layout, track, noise) {
     const turn = ((2 * bi + bj) % 5 + 5) % 5;
     const swap = hashFloat(bi, bj, 13);
     field.id = (bi * 7349 + bj) | 0;
-    field.kind = swap < 0.09 ? 5 : swap > 0.9 ? 0 : [0, 1, 2, 3, 4][turn];
+    field.kind = swap < 0.15 ? 5 : [6, 6, 2, 3, 6][turn];
     field.edge = (second - best) * 44;
     field.tint = hashFloat(bi, bj, 14);
     const pair = hashFloat(Math.min(bi, si) * 31 + Math.max(bi, si), Math.min(bj, sj) * 31 + Math.max(bj, sj), 15);
-    field.hedge = pair < 0.56;
+    field.hedge = pair < 0.08;
     field.track = pair > 0.87;
     field.row = hashFloat(bi, bj, 16) < 0.5 ? 0 : 1;
     return field;
@@ -403,7 +421,7 @@ export function createTerrain(layout, track, noise) {
     // The top of a tunnel hill is not foreground: no swathe is cut through the trees up there.
     const open = lerp(lerp(0.12, 1, smoothstep(25, 120, ad)), 1, Math.max(biome.pine, biome.tunnel * 0.8));
     if (open < 0.999 && !lineStateAt(z).tunnel) f *= open;
-    return saturate(f);
+    return saturate(f * (1 - 0.96 * plainWeight(z, d)));
   }
 
   function biomeAt(z) {
@@ -419,7 +437,7 @@ export function createTerrain(layout, track, noise) {
     wheatA: lin(0xc49a44), wheatB: lin(0xd9b862), wheatC: lin(0xab8234),
     pasture: lin(0x566a26), pastureB: lin(0x758032),
     stubble: lin(0xc2a268), plough: lin(0x5a4532), meadow: lin(0x817f36),
-    rice: lin(0x73823d), riceDark: lin(0x3f612e),
+    rice: lin(0xa7a54b), riceDark: lin(0x516e2b),
     beet: lin(0x45581f), beetB: lin(0x5d6a24),
     verge: lin(0x77743a), dry: lin(0xa88f52), soil: lin(0x6f5a43),
     forest: lin(0x363018), forestMoss: lin(0x45431d), farForest: lin(0x27321d),
@@ -458,13 +476,13 @@ export function createTerrain(layout, track, noise) {
     else { mix3(c, COL.meadow, COL.dry, fld.tint); w[0] = 0.9; }
 
     // Field margins and cart tracks.
-    const margin = smoothstep(3.4, 1.4, fld.edge) * farOpen;
+    const margin = smoothstep(kind === 6 ? 1.6 : 3.4, 0.6, fld.edge) * farOpen;
     if (margin > 0) {
       rows *= 1 - margin;
-      const edgeCol = fld.track ? COL.track : COL.verge;
+      const edgeCol = fld.track ? COL.road : COL.verge;
       mix3(c, c, edgeCol, margin);
       w[1] *= 1 - margin; w[0] = lerp(w[0], fld.track ? 0 : 1, margin);
-      if (fld.track) e[2] = margin * 0.8;
+      if (fld.track) e[2] = margin * (kind === 6 ? 0.96 : 0.8);
     }
 
     // Outside the farmed belt the country turns to rough grass and heath.
@@ -551,6 +569,15 @@ export function createTerrain(layout, track, noise) {
       e[0] = cinder; w[0] *= 1 - cinder; w[1] *= 1 - cinder;
       rows *= 1 - cinder;
     }
+    if (z > PADDY_DRAIN.start + 18 && z < PADDY_DRAIN.end - 18) {
+      const edge = Math.abs(x - (PADDY_DRAIN.axis + PADDY_DRAIN.slope * z));
+      const drain = 1 - smoothstep(5.9, 7.4, edge);
+      mix3(c, c, COL.mud, drain);
+      w[0] *= 1 - drain;
+      w[1] *= 1 - drain;
+      rows *= 1 - drain;
+    }
+
     // The headland: round the edge of a field the drill has turned and run the other way.
     if (out.f) { out.f[0] = rows; out.f[1] = fld.id > 0 || fld.id < -3 ? (fld.edge < 10 ? 1 - fld.row : fld.row) : fld.row; }
 

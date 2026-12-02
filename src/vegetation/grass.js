@@ -199,9 +199,9 @@ export function createGrassSystem(ctx, { atlas, wind }) {
             // Heights: standing wheat is even, stubble short, meadow tall, pasture grazed with rank tufts.
             const wheatH = select(kind.equal(2), float(0.17), float(0.84).add(broad.g.sub(0.5).mul(0.22)).add(fieldTint.sub(0.5).mul(0.12)));
             // (kind 5, a green leaf crop, stands knee-high and even)
-            const meadowH = select(kind.equal(4), float(0.52), select(kind.equal(1), float(0.19), select(kind.equal(5), float(0.36), float(0.27)))).toVar();
+            const meadowH = select(kind.equal(4), float(0.52), select(kind.equal(1), float(0.19), select(kind.equal(5), float(0.36), select(kind.equal(6), float(0.48), float(0.27))))).toVar();
             // No rank tufts in cut stubble: from any height they read as straw patches stamped on bare ground.
-            const rank = smoothstep(0.52, 0.74, patchy.g).mul(select(kind.equal(2).or(kind.equal(5)), float(0), float(1)));
+            const rank = smoothstep(0.52, 0.74, patchy.g).mul(select(kind.equal(2).or(kind.equal(5)).or(kind.equal(6)), float(0), float(1)));
             meadowH.addAssign(rank.mul(select(kind.equal(1), float(0.12), float(0.24))));
             meadowH.assign(mix(meadowH, float(0.4).add(smoothstep(0.35, 0.75, patchy.r).mul(0.4)), verge));
             // A trimmed shoulder right beside the ballast.
@@ -375,7 +375,7 @@ export function createGrassSystem(ctx, { atlas, wind }) {
       const patchA = D.w;
       const dryness = patchA.sub(0.5).mul(3.3).add(verge.mul(0.42)).add(select(kind.equal(4), float(0.5), float(0)))
         .add(select(kind.equal(1), float(-0.12), float(0.22))).add(bladeRnd.sub(0.5).mul(1.15))
-        .sub(select(kind.equal(5), float(1.0), float(0))).saturate();
+        .sub(select(kind.equal(5), float(1.0), select(kind.equal(6), float(0.48), float(0)))).saturate();
       const green = mix(lin(0.016, 0.028, 0.0042), lin(0.125, 0.19, 0.03), smoothstep(0.02, 0.9, t));
       const olive = mix(lin(0.034, 0.031, 0.006), lin(0.29, 0.245, 0.048), smoothstep(0.02, 0.9, t));
       const dry = mix(lin(0.075, 0.046, 0.012), lin(0.58, 0.41, 0.135), smoothstep(0.0, 0.86, t));

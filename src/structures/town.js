@@ -1,21 +1,20 @@
-// The market town round the station: houses on their streets (instanced prefabs), the church and its
-// churchyard, garden walls and fences, gas street lamps and the warm pools they throw after dark.
+// The village around the station, with homes, a community hall and lit streets.
 import { KIND } from './materials.js';
 import { Writer } from './writer.js';
 import { builtWriter, paint, setHorizon } from './buildkit.js';
-import { createHousePrefabs, writeChurch, HOUSE_COUNT } from './houses.js';
+import { createRuralPrefabs, writeCommunityHall } from './rural-buildings.js';
 import { buildStation, writeLamp } from './station.js';
 import { instancedPrefab, fillInstances } from './instances.js';
 import { hashFloat } from '../core/rng.js';
 
 const PER_VARIANT = 48;
 // small things that cannot be seen from far off
-const FINE_DETAIL = new Set(['station-furniture', 'station-signs', 'gardens', 'street-lamps', 'churchyard']);
+const FINE_DETAIL = new Set(['station-furniture', 'station-signs', 'gardens', 'street-lamps', 'community-hall']);
 
 export function createTownBuilder(shared) {
   const { ctx, materials } = shared;
   const { scene, origin } = ctx;
-  const prefabs = createHousePrefabs();
+  const prefabs = createRuralPrefabs();
   const freeSets = [];
   let signCursor = 0;
 
@@ -44,7 +43,7 @@ export function createTownBuilder(shared) {
     // ---- houses ----
     const set = freeSets.pop() ?? makeSet();
     record.houseSet = set;
-    const lists = Array.from({ length: HOUSE_COUNT }, () => []);
+    const lists = Array.from({ length: prefabs.length }, () => []);
     plan.houses.forEach((h, i) => {
       const x = track.X(h.z) + h.d;
       const y = terrain.height(x, h.z) - 0.04;
@@ -64,58 +63,19 @@ export function createTownBuilder(shared) {
     });
     yield;
 
-    // ---- church and churchyard ----
+    // A low village meeting hall and its paved forecourt.
     let w = builtWriter();
-    const ch = plan.church;
-    const cx = track.X(ch.z) + ch.d;
-    const cy = terrain.height(cx, ch.z) - 0.02;
-    const churchHorizon = helpers.horizonTan(cx, cy + 9, ch.z);
-    setHorizon(w, churchHorizon);
-    const churchYaw = ch.yaw + (ch.d < 0 ? Math.PI : 0);
-    w.at(cx, cy, ch.z - zRef, churchYaw);
-    yield* writeChurch(w);
+    const hall = plan.communityHall;
+    const cx = track.X(hall.z) + hall.d;
+    const cy = terrain.height(cx, hall.z) - 0.02;
+    setHorizon(w, helpers.horizonTan(cx, cy + 3, hall.z));
+    w.at(cx, cy, hall.z - zRef, hall.yaw + (hall.d < 0 ? Math.PI : 0));
+    writeCommunityHall(w);
+    paint(w, KIND.PAVING, 0xaaa79b);
+    w.box(-9.2, -0.5, 4.2, 9.2, 0.10, 10.8, { top: true });
     w.pop();
+    emit(w.geometry(), materials.built, zRef, { cast: true, name: 'community-hall' });
     yield;
-    emit(w.geometry(), materials.built, zRef, { cast: true, name: 'church' });
-    w = builtWriter();
-    setHorizon(w, churchHorizon);
-    yield;
-    // gravestones in loose rows, and the churchyard wall
-    const cos = Math.cos(churchYaw), sin = Math.sin(churchYaw);
-    const yard = (lx, lz) => {
-      const x = cx + lx * cos + lz * sin, z = ch.z - lx * sin + lz * cos;
-      return [x, terrain.height(x, z), z];
-    };
-    for (let i = 0; i < 46; i++) {
-      const lx = -13 + hashFloat(i, 11) * 29, lz = (hashFloat(i, 12) < 0.7 ? 1 : -1) * (7.6 + Math.floor(hashFloat(i, 13) * 3) * 1.7);
-      if (lx > -5.6 && lx < -0.9 && lz > 0 && lz < 11) continue;
-      const [x, y, z] = yard(lx, lz);
-      paint(w, KIND.COPING, hashFloat(i, 14) < 0.3 ? 0x77756c : 0x9c968a);
-      w.at(x, y, z - zRef, churchYaw + Math.PI / 2 + (hashFloat(i, 15) - 0.5) * 0.25);
-      const h = 0.55 + hashFloat(i, 16) * 0.5, wide = 0.45 + hashFloat(i, 17) * 0.22;
-      if (hashFloat(i, 18) < 0.12) {
-        w.box(-0.07, -0.2, -0.06, 0.07, h + 0.45, 0.06);
-        w.box(-0.3, h + 0.05, -0.06, 0.3, h + 0.2, 0.06);
-      } else {
-        w.box(-wide / 2, -0.2, -0.065, wide / 2, h, 0.065);
-        w.frustum(0, h, 0, wide, 0.13, wide * 0.45, 0.13, 0.14);
-      }
-      w.pop();
-    }
-    const ring = [[-15.5, 12.5], [18.5, 12.5], [18.5, -12.5], [-15.5, -12.5]];
-    for (let k = 0; k < 4; k++) {
-      const a = ring[k], b = ring[(k + 1) % 4];
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const n = Math.ceil(len / 2.4);
-      for (let i = 0; i < n; i++) {
-        if (k === 0 && Math.abs(a[0] + ((b[0] - a[0]) * (i + 0.5)) / n + 3.25) < 1.8) continue;   // the lych gate
-        const p = yard(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n);
-        const q = yard(a[0] + ((b[0] - a[0]) * (i + 1)) / n, a[1] + ((b[1] - a[1]) * (i + 1)) / n);
-        wallRun(w, p, q, zRef, 'stone', 1.05);
-      }
-    }
-    yield;
-    emit(w.geometry(), materials.built, zRef, { cast: true, name: 'churchyard' });
 
     // ---- gardens ----
     w = builtWriter();
@@ -130,8 +90,8 @@ export function createTownBuilder(shared) {
       const face = Math.sign(h.d - street.d);
       const front = street.d + face * (street.width / 2 + 1.25);
       const roll = hashFloat(seg.seed, i, 21);
-      const type = roll < 0.4 ? 'stone' : roll < 0.62 ? 'brick' : roll < 0.84 ? 'picket' : 'paling';
-      const height = type === 'picket' ? 0.92 : type === 'paling' ? 1.12 : 0.88;
+      const type = roll < 0.33 ? 'stone' : 'brick';
+      const height = 0.58;
       const span = 4.4;
       for (let z = h.z - span; z < h.z + span - 0.2; z += 1.85) {
         const zb = Math.min(h.z + span, z + 1.85);

@@ -1,4 +1,4 @@
-// Deterministic town plan: station, streets, houses, church, lamps. Coordinates are (d, z):
+// Deterministic town plan: station, streets, houses, communityHall, lamps. Coordinates are (d, z):
 // d = lateral offset from the line (x = X(z) + d). Pure data, shared by terrain, planting and structures.
 import { Rng, hash32 } from '../core/rng.js';
 
@@ -24,12 +24,12 @@ export function planTown(seg) {
     { z: station.crossingZ, d0: -side * 90, d1: side * 120, width: 5 },
     { z: zc - 74, d0: side * 22, d1: side * 110, width: 4.5 },
   ];
-  const church = { d: side * (94 + r.range(-6, 8)), z: zc + r.range(-52, 24), yaw: r.range(-0.2, 0.2) };
+  const communityHall = { d: side * (94 + r.range(-6, 8)), z: zc + r.range(-52, 24), yaw: r.range(-0.2, 0.2) };
 
   const houses = [];
   const clash = (d, z, rad) => {
     if (Math.abs(d - station.building.d) < 14 && Math.abs(z - station.building.z) < 24) return true;
-    if (Math.hypot(d - church.d, z - church.z) < rad + 17) return true;
+    if (Math.hypot(d - communityHall.d, z - communityHall.z) < rad + 17) return true;
     for (const l of lanes) if (Math.abs(z - l.z) < l.width / 2 + rad * 0.8 && d * Math.sign(l.d1) > -90) return true;
     for (const s of streets) if (Math.abs(d - s.d) < s.width / 2 + 3.2 && z > s.z0 - 4 && z < s.z1 + 4) return true;
     for (const h of houses) if (Math.hypot(d - h.d, z - h.z) < rad + h.radius + 1.2) return true;
@@ -69,5 +69,5 @@ export function planTown(seg) {
   for (const s of streets) {
     for (let z = s.z0 + 10; z < s.z1; z += 34) lamps.push({ d: s.d + s.width / 2 + 0.6, z: z + r.range(-3, 3), kind: 'street' });
   }
-  return { name: seg.town.name, zc, side, station, streets, lanes, church, houses, lamps };
+  return { name: seg.town.name, zc, side, station, streets, lanes, communityHall, houses, lamps };
 }

@@ -1,12 +1,9 @@
-// The country station: stone-edged platform, a brick station house with a canopy on cast-iron columns and
-// its saw-tooth valance, running-in boards, benches and luggage, gas lamps, water tower, signal box,
-// semaphore signals and the gated level crossing. Heights are measured from the rail.
+// Station geometry and platform furniture. Heights are measured from the rail.
 import { Writer } from './writer.js';
 import { KIND } from './materials.js';
 import {
   builtWriter, paint, setHorizon, wallFrame, panel, relief, window_, door, walls, quoins, gableRoof, hipRoof, chimney, leanTo,
 } from './buildkit.js';
-import { clockFace } from './houses.js';
 
 export const PLATFORM_Y = 0.92;
 const DEG = Math.PI / 180;
@@ -86,153 +83,43 @@ function churn(w, x, y, z) {
 }
 
 /** A saw-tooth valance of pointed boards hanging below an eaves line from a to b. */
-function valance(w, a, b, normal, depth = 0.46) {
-  const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
-  const count = Math.max(1, Math.round(len / 0.2));
-  paint(w, KIND.WHITE, 0xe9e3cf);
-  const at = (t, dy, push = 0) => [a[0] + (b[0] - a[0]) * t + normal[0] * push, a[1] + (b[1] - a[1]) * t - dy, a[2] + (b[2] - a[2]) * t + normal[2] * push];
-  for (let i = 0; i < count; i++) {
-    const t0 = (i + 0.04) / count, t1 = (i + 0.96) / count, tm = (i + 0.5) / count;
-    for (const [push, n] of [[0.012, normal], [-0.012, [-normal[0], 0, -normal[2]]]]) {
-      w.poly([at(t0, 0, push), at(t1, 0, push), at(t1, depth * 0.7, push), at(tm, depth, push), at(t0, depth * 0.7, push)], n,
-        [[t0 * len, 0], [t1 * len, 0], [t1 * len, -depth * 0.7], [tm * len, -depth], [t0 * len, -depth * 0.7]]);
-    }
-  }
-  paint(w, KIND.PAINT, IRON_GREEN);
-  w.beam([a[0], a[1] + 0.07, a[2]], [b[0], b[1] + 0.07, b[2]], 0.07, 0.2);
-}
-
 /**
  * The station house, written in its own frame: +X away from the line, +Z along it, y = 0 at platform level.
  * Returns the positions (local) of the lanterns under the canopy.
  */
 function* writeStationHouse(w) {
-  const brick = 0x9c543b, stone = 0xcdbf9d;
-  const halfD = 3.75;
-  const DOWN = -2.1;
-  // main range
-  paint(w, KIND.BRICK, brick);
-  walls(w, 0, -3.5, halfD * 2, 17, 0, 4.25);
-  paint(w, KIND.ASHLAR, 0x8f8574);
-  w.box(-halfD - 0.08, DOWN, -12.08, halfD + 0.08, 0.34, 5.0, { bottom: true });
-  quoins(w, 0, -3.5, halfD * 2, 17, 0.36, 4.2, stone);
-  gableRoof(w, { cx: 0, cz: -3.5, sx: halfD * 2, sz: 17, eaves: 4.25, pitch: 39 * DEG, axis: 'z', over: 0.35, verge: 0.3, colour: 0x4d545f, mode: 0, gable: { kind: KIND.BRICK, colour: brick }, finial: true, barge: CREAM });
-  // the station master's cross wing, two storeys, gable to the line
-  paint(w, KIND.BRICK, brick);
-  w.box(-4.1, 0, 5.0, halfD, 6.0, 12.0, { top: true, bottom: true });
-  paint(w, KIND.ASHLAR, 0x8f8574);
-  w.box(-4.18, DOWN, 4.92, halfD + 0.08, 0.34, 12.08, { bottom: true });
-  quoins(w, -0.175, 8.5, 7.85, 7, 0.36, 5.95, stone);
-  paint(w, KIND.COPING, stone);
-  w.box(-4.17, 3.3, 4.93, halfD + 0.07, 3.47, 12.07);
-  const wingRidge = gableRoof(w, { cx: -0.175, cz: 8.5, sx: 7.85, sz: 7, eaves: 6.0, pitch: 43 * DEG, axis: 'x', over: 0.35, verge: 0.42, colour: 0x4d545f, mode: 0, gable: { kind: KIND.BRICK, colour: brick }, finial: true, barge: CREAM });
+  const halfD = 3.9;
+  paint(w, KIND.PLASTER, 0xd0d1ca);
+  w.box(-halfD, -2, -12, halfD, 4.0, 12, { top: true, bottom: true });
+  paint(w, KIND.IRON, 0x687780);
+  w.box(-4.28, 3.88, -12.38, 4.28, 4.28, 12.38, { top: true });
+  paint(w, KIND.PAINT, 0x264e6e);
+  w.box(-4.20, 3.52, -12.34, 4.20, 3.82, 12.34);
+  const front = wallFrame(-halfD, 0, 0, -Math.PI / 2);
+  const back = wallFrame(halfD, 0, 0, Math.PI / 2);
+  const glazing = { id: 1, surround: false, mode: 0, frame: 0x8e9da0 };
+  for (const f of [front, back]) {
+    for (const d of [-9.4, -6.3, -3.2, 3.2, 6.3, 9.4]) {
+      window_(w, f, d, 0.55, 2.64, 2.62, glazing);
+    }
+    door(w, f, 0, 0.04, 2.35, 2.6, { id: 2, surround: false, mode: 0, colour: 0x71838a });
+  }
+  yield;
 
-  yield;
-  // platform front of the main range
-  const front = wallFrame(-halfD, 0, -3.5, -Math.PI / 2);     // u runs toward +Z
-  let id = 1;
-  for (const z of [-10.2, -7.6, -2.2, 3.0]) window_(w, front, z + 3.5, 0.95, 1.15, 1.9, { id: id++, stone });
-  for (const [z, width] of [[-5.0, 1.15], [0.4, 1.7]]) door(w, front, z + 3.5, 0.02, width, 2.45, { id: (id += 2), colour: 0x5a1f22, mode: 0, stone });
-  // cross wing front
-  const wing = wallFrame(-4.1, 0, 8.5, -Math.PI / 2);
-  window_(w, wing, -1.55, 0.95, 1.2, 1.9, { id: 12, stone });
-  window_(w, wing, 1.55, 0.95, 1.2, 1.9, { id: 13, stone });
-  window_(w, wing, -1.55, 3.95, 1.05, 1.5, { id: 14, stone });
-  window_(w, wing, 1.55, 3.95, 1.05, 1.5, { id: 15, stone });
-  clockFace(w, wing, 0, 7.0, 0.46);
-  yield;
-  // back of the house, facing the town
-  const back = wallFrame(halfD, 0, 0, Math.PI / 2);           // u runs toward -Z
-  for (const z of [-10, -6.8, -0.6, 2.6, 7, 10]) window_(w, back, -z, 1.0, 1.05, 1.7, { id: id++, stone });
-  for (const z of [7, 10]) window_(w, back, -z, 3.95, 1.0, 1.45, { id: id++, stone });
-  door(w, back, 3.7, 0.02, 1.4, 2.4, { id: 30, colour: 0x233a2e, mode: 0, stone, hood: true });
-  paint(w, KIND.COPING, 0xa79d88);
-  for (let k = 0; k < 7; k++) w.box(halfD + 0.1 + k * 0.29, DOWN, -4.7, halfD + 0.39 + k * 0.29, -0.03 - k * 0.22, -2.7, { bottom: true });
-  // ends
-  const south = wallFrame(0, 0, -12, Math.PI);
-  window_(w, south, -1.7, 1.0, 1.05, 1.75, { id: 40, stone });
-  window_(w, south, 1.7, 1.0, 1.05, 1.75, { id: 41, stone });
-  window_(w, south, 0, 4.6, 0.8, 1.0, { id: 42, stone, style: 'small' });
-  const north = wallFrame(-0.175, 0, 12, 0);
-  window_(w, north, -1.8, 1.0, 1.05, 1.75, { id: 43, stone });
-  window_(w, north, 1.8, 3.95, 1.0, 1.45, { id: 44, stone });
-  // chimneys
-  for (const z of [-9.4, -1.4]) chimney(w, 0, 4.25 + halfD * Math.tan(39 * DEG) - 0.35, z, { along: 'x', width: 1.35, depth: 0.6, height: 1.55, pots: 4, brick: 0x8d4a34 });
-  chimney(w, 1.9, wingRidge - 0.3, 8.5, { along: 'z', width: 1.25, depth: 0.6, height: 1.5, pots: 3, brick: 0x8d4a34 });
-
-  yield;
-  // ---- the platform canopy ----
-  const edgeX = -8.15, high = 3.78, low = 3.22, z0 = -12.7, z1 = 4.75;
-  leanTo(w, [-halfD, high, z0], [-halfD, high, z1], [edgeX, low, z1], [edgeX, low, z0], { kind: KIND.LEAD, colour: 0x555c64, mode: 0 });
-  valance(w, [edgeX, low - 0.02, z0], [edgeX, low - 0.02, z1], [-1, 0, 0]);
-  for (const [z, s] of [[z0, -1], [z1, 1]]) valance(w, [edgeX, low - 0.02, z], [-halfD - 0.05, high - 0.02, z], [0, 0, s]);
-  const lanterns = [];
-  const colX = -7.55;
-  const roofAt = (x) => low + ((x - edgeX) / (-halfD - edgeX)) * (high - low);
-  const columns = [-11.6, -7.55, -3.5, 0.55, 4.2];
-  for (const z of columns) {
-    const top = roofAt(colX) - 0.2;
-    paint(w, KIND.IRON, IRON_GREEN);
-    w.cylinder(colX, 0, z, 0.15, 0.12, 0.5, 8);
-    w.cylinder(colX, 0.5, z, 0.075, 0.058, top - 0.7, 10, { cap: false });
-    w.cylinder(colX, top - 0.32, z, 0.1, 0.13, 0.14, 8);
-    w.cylinder(colX, 1.15, z, 0.092, 0.092, 0.07, 8);
-    paint(w, KIND.PAINT, CREAM);
-    w.cylinder(colX, top - 0.18, z, 0.085, 0.085, 0.06, 8);
-    // timber cross beam back to the wall and the pierced spandrel brackets
-    paint(w, KIND.PAINT, IRON_GREEN);
-    w.beam([edgeX + 0.15, roofAt(edgeX + 0.15) - 0.1, z], [-halfD, high - 0.1, z], 0.11, 0.16);
-    const arc = (dx, dz, reach) => {
-      let prev = null;
-      for (let k = 0; k <= 6; k++) {
-        const a = (k / 6) * (Math.PI / 2);
-        const r = reach * (1 - Math.cos(a));
-        const p = [colX + dx * r, top - 0.95 + Math.sin(a) * 0.8 + (dx * r * (high - low)) / (-halfD - edgeX), z + dz * r];
-        if (prev) w.beam(prev, p, 0.045, 0.06);
-        prev = p;
-      }
-      w.beam([colX + dx * 0.05, top - 0.5, z + dz * 0.05], [colX + dx * reach * 0.5, top - 0.18, z + dz * reach * 0.5], 0.03);
-      w.beam([colX + dx * reach * 0.28, top - 0.52, z + dz * reach * 0.28], [colX + dx * reach * 0.28, top - 0.14, z + dz * reach * 0.28], 0.025);
-    };
-    arc(1, 0, 1.05); arc(0, 1, 0.9); arc(0, -1, 0.9);
+  // A thin steel platform canopy, with a dark fascia and simple lamps.
+  paint(w, KIND.IRON, 0x647b81);
+  w.box(-8.34, 3.50, -12.2, -3.75, 3.65, 12.2, { top: true, bottom: true });
+  paint(w, KIND.PAINT, 0xdadcd6);
+  w.box(-8.37, 3.47, -12.22, -8.30, 3.66, 12.22);
+  const fixtures = [];
+  for (const z of [-10, -5, 0, 5, 10]) {
+    paint(w, KIND.IRON, 0x76878b);
+    w.box(-7.71, 0, z - 0.12, -7.47, 3.5, z + 0.12);
+    paint(w, KIND.LAMP, 0xf1edda);
+    w.box(-6.48, 3.43, z - 0.52, -6.23, 3.48, z + 0.52);
+    fixtures.push([-6.34, 3.37, z]);
   }
-  paint(w, KIND.PAINT, IRON_GREEN);
-  w.beam([colX, roofAt(colX) - 0.2, z0 + 0.1], [colX, roofAt(colX) - 0.2, z1 - 0.1], 0.13, 0.18);
-  for (const z of [-9.6, -1.45]) {
-    paint(w, KIND.IRON, 0x1d1d1d);
-    w.beam([-5.9, roofAt(-5.9) - 0.1, z], [-5.9, 2.92, z], 0.02);
-    paint(w, KIND.LAMP, 0xd8c9a0);
-    w.frustum(-5.9, 2.58, z, 0.22, 0.22, 0.34, 0.34, 0.3);
-    paint(w, KIND.IRON, 0x1d2b22);
-    w.frustum(-5.9, 2.88, z, 0.46, 0.46, 0.1, 0.1, 0.13);
-    lanterns.push([-5.9, 2.7, z]);
-  }
-  // double-faced platform clock hanging at the end of the canopy
-  paint(w, KIND.IRON, 0x1d1d1d);
-  w.beam([-6.4, roofAt(-6.4) - 0.1, 2.35], [-6.4, 2.95, 2.35], 0.035);
-  w.cube(-6.4, 2.68, 2.35, 0.16, 0.6, 0.6);
-  clockFace(w, wallFrame(-6.48, 0, 2.35, -Math.PI / 2), 0, 2.68, 0.25);
-  clockFace(w, wallFrame(-6.32, 0, 2.35, Math.PI / 2), 0, 2.68, 0.25);
-  // benches and fire buckets against the wall
-  for (const z of [-8.9, -1.0]) { w.at(-halfD - 0.42, 0, z, Math.PI); bench(w); w.pop(); }
-  paint(w, KIND.TIMBER, 0x33271c);
-  relief(w, front, 5.2 + 0.2, 1.35, 5.2 + 1.5, 1.45, 0, 0.12);
-  paint(w, KIND.PAINT, 0xa32a1e);
-  for (let i = 0; i < 3; i++) {
-    const p = front(5.65 + i * 0.4, 0, 0.18);
-    w.cylinder(p[0], 1.0, p[2], 0.11, 0.15, 0.3, 9);
-  }
-  // enamel advertisement panels
-  for (const [u, hex] of [[-3.95 + 0, 0x1e3a6a], [-1.15 + 3.5 - 0.1, 0x8a2a20]]) {
-    paint(w, KIND.PAINT, 0xe5dcc0);
-    relief(w, front, u - 0.36, 1.2, u + 0.36, 2.35, 0, 0.03);
-    paint(w, KIND.PAINT, hex);
-    panel(w, front, u - 0.31, 1.25, u + 0.31, 2.3, 0.06);
-    paint(w, KIND.PAINT, 0xe8d9a8);
-    panel(w, front, u - 0.22, 1.9, u + 0.22, 2.08, 0.085);
-    panel(w, front, u - 0.24, 1.45, u + 0.24, 1.53, 0.085);
-  }
-  return lanterns;
+  return fixtures;
 }
 
 function writeWaterTower(w) {

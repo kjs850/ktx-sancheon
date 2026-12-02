@@ -503,12 +503,13 @@ export function createLineside({ ctx, helpers, materials }, housePrefabs) {
 
   function planFarm(data, record) {
     const index = data.index;
-    if (hashFloat(index, 401) > 0.55) return;
+    if (hashFloat(index, 401) > 0.42 && !(data.z0 >= 1600 && data.z0 <= 2200)) return;
+    const featured = data.z0 >= 1600 && data.z0 <= 2200;
     for (let attempt = 0; attempt < 7; attempt++) {
       const r = (k) => hashFloat(index, attempt * 31 + k, 402);
-      const sideSign = r(1) < 0.5 ? -1 : 1;
-      const d = sideSign * (52 + r(2) * r(2) * 230);
-      const z = data.z0 + 30 + r(3) * 140;
+      const sideSign = featured ? -1 : r(1) < 0.5 ? -1 : 1;
+      const d = sideSign * (featured ? 75 + r(2) * 54 : 52 + r(2) * r(2) * 230);
+      const z = data.z0 + 48 + r(3) * 96;
       if (spanNear(z, 90) || townAt(z, 330)) continue;
       const x = track.X(z) + d;
       if (openGround(x, z, d, 14) === null || treesNear(data, x, z, 17) > 1) continue;
@@ -520,20 +521,17 @@ export function createLineside({ ctx, helpers, materials }, housePrefabs) {
         const y = terrain.height(px, pz) - 0.05;
         record.items[`farm${variant}`].push({ x: px, y, z: pz, yaw: base + turn, sx: scale, sy: scale, sz: scale, d0: r(seedKey), d1: helpers.horizonTan(px, y + 4, pz), d3: r(seedKey + 1) });
       };
-      put(r(5) < 0.6 ? 4 : 2, 0, 0, 0, 1.02, 6);
-      put(5, 13.5, 8, -Math.PI / 2, 1.0, 8);
-      if (r(10) < 0.55) put(5, -4, 21, Math.PI, 0.78, 11);
-      if (r(13) < 0.4) put(1, -14, 3, Math.PI / 2, 0.92, 14);
-      record.yards.push({ x, z, rx, rz, fx, fz });
-      // a walled yard, open toward the lane
-      const corners = [[-21, -7], [22, -7], [22, 27], [-21, 27]].map(([a, f]) => [x + rx * a + fx * f, z + rz * a + fz * f]);
-      for (let k = 0; k < 3; k++) wallLine(record, corners[k], corners[k + 1], k === 2 ? 0.18 : 0);
-      // bales stacked behind the barn
-      for (let i = 0; i < 7; i++) {
-        const a = 20 - (i % 4) * 1.35, f = -1 + Math.floor(i / 4) * 1.5;
-        const px = x + rx * a + fx * f, pz = z + rz * a + fz * f;
-        record.items[i % 3 === 1 ? 'oldBales' : 'bales'].push({ x: px, y: terrain.height(px, pz) - 0.1 + (i >= 4 ? 0.04 : 0), z: pz, yaw: base + (r(20 + i) - 0.5) * 0.3, sy: 0.93 + r(40 + i) * 0.12, d0: r(30 + i), d1: -0.2 });
+      put(Math.floor(r(5) * 4), 0, 0, 0, 1.02, 6);
+      put(4, 12, 3, 0.15, 0.95, 8);
+      const greenhouseSide = featured && Math.floor(data.z0 / CHUNK_LEN) % 2 === 0 ? -1 : 1;
+      for (let i = 0; i < (featured ? 3 : 2); i++) {
+        put(5, -8 - 8 * i, 20 * greenhouseSide, 0.12, 0.82 + r(15 + i) * 0.19, 20 + i * 2);
       }
+      if (featured && greenhouseSide > 0) {
+        put(1, 20, -12, -0.11, 0.93, 35);
+        put(2, 33, -11, 0.1, 0.96, 37);
+      }
+      record.yards.push({ x, z, rx, rz, fx, fz });
       return;
     }
   }
@@ -611,9 +609,9 @@ export function createLineside({ ctx, helpers, materials }, housePrefabs) {
   }
 
   function* planWalls(data, record, biome) {
-    // upland walls crowd the viaduct valley and the fells by the tunnels; elsewhere they are occasional
+    // A few low stone boundaries around farm plots.
     const upland = Math.max(biome.viaduct, biome.tunnel * 0.6);
-    const runs = upland > 0.35 ? 7 : hashFloat(data.index, 601) < 0.45 ? 2 : 0;
+    const runs = upland < 0.2 && hashFloat(data.index, 601) < 0.13 ? 1 : 0;
     const FIELD_ANGLE = -0.23;
     for (let run = 0; run < runs; run++) {
       const r = (k) => hashFloat(data.index, run * 53 + k, 602);

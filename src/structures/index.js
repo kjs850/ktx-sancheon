@@ -8,6 +8,7 @@ import { Writer } from './writer.js';
 import { createTrackway } from './trackway.js';
 import { buildConcreteViaduct } from './concrete-viaduct.js';
 import { createCatenary } from './catenary.js';
+import { createIrrigation } from './irrigation.js';
 import { buildRiverBridge } from './riverbridge.js';
 import { buildTunnel } from './tunnel.js';
 import { createTownBuilder } from './town.js';
@@ -191,6 +192,7 @@ export async function create(ctx) {
   const shared = { ctx, helpers, materials, signs, queue };
   const trackway = createTrackway(shared);
   const catenary = createCatenary(ctx);
+  const irrigation = createIrrigation(ctx);
   createKeepers(scene, materials);
   const owned = new Set([materials.built, materials.builtInst, materials.masonry, materials.track, materials.lining,
     materials.wire, materials.ivy, materials.glow, materials.straw, materials.turf, ...materials.signMaterials]);
@@ -346,6 +348,7 @@ export async function create(ctx) {
     },
     addChunk(data) {
       catenary.addChunk(data);
+      irrigation.addChunk(data);
       const t = performance.now();
       sunlitCutting(ctx.world, data);     // first: the track, the train and the planting all read it
       queue.add(`chunk:${data.index}`, trackway.add(data), (data.index + 0.5) * 200);
@@ -357,6 +360,7 @@ export async function create(ctx) {
     },
     removeChunk(index) {
       catenary.removeChunk(index);
+      irrigation.removeChunk(index);
       queue.cancel(`chunk:${index}`);
       queue.cancel(`line:${index}`);
       trackway.remove(index);

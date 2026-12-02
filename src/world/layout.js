@@ -15,7 +15,7 @@ const LENGTHS = {
 
 // Hand-picked opening so the first minute plays like the start of a film.
 const OPENING = [
-  ['fields', 2600], ['fields', 650], ['lake', 880], ['pine', 560], ['tunnel', 680],
+  ['fields', 2600], ['fields', 650], ['fields', 880], ['pine', 560], ['tunnel', 680],
   ['viaduct', 840], ['fields', 620], ['town', 640], ['river', 480],
 ];
 
@@ -69,13 +69,11 @@ export function createLayout(seed) {
     const zc = (z0 + z1) / 2;
     const seg = { index, type, z0, z1, zc, length, side: r.sign(), seed: hash32(seed, index, 4242) };
     if (type === 'lake') {
-      // The opening lake sits toward the sun so the first frame has a glitter path.
-      if (index === 2) seg.side = 1;
       seg.lake = {
         z: zc + r.range(-40, 60), offset: r.range(190, 260), rx: r.range(120, 165), rz: r.range(230, Math.min(320, length * 0.4)),
       };
     } else if (type === 'viaduct') {
-      seg.valley = { z: zc + r.range(-20, 20), half: r.range(205, 245), depth: r.range(48, 64), phase: r.range(0, 6.283), amp: r.range(45, 85) };
+      seg.valley = { z: zc + r.range(-20, 20), half: r.range(205, 245), depth: r.range(15, 23), phase: r.range(0, 6.283), amp: r.range(45, 85) };
     } else if (type === 'tunnel') {
       seg.ridge = { z: zc + r.range(-25, 25), half: r.range(190, 230), height: r.range(46, 62), phase: r.range(0, 6.283) };
     } else if (type === 'river') {

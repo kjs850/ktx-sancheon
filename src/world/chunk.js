@@ -19,25 +19,11 @@ export const COLUMNS = [...HALF_COLUMNS.slice(1).reverse().map((v) => -v), ...HA
 
 const HORIZON_STEPS = [7, 14, 24, 36, 52, 72, 98, 130, 170, 220, 285, 365, 465, 590, 740];
 
-// The planting of the opening shot, placed by hand: [z, metres from the line, kind, scale]. A broken line of
-// poplars along the lane on the sun side, in ones, twos and threes so that no two shadows are alike, and a
-// few standard trees in the far hedge. With the sun eight degrees up each throws a stripe sixty to a
-// hundred metres long, back and across the crop toward the camera. All stand beyond the train, so none can
-// ever come between the lens and the engine.
-const P = 'poplar', O = 'oak';
+// Isolated trees at farm yards keep the horizon open over the paddies.
 const OPENING_TREES = [
-  // along the lane: clumps of poplars, a spreading oak here and there, and open gaps between. The tall
-  // ones are spaced so that their shadows cross the near wheat while the opening plays.
-  [1649, 25.8, P, 0.5], [1652.5, 27.4, P, 0.38], [1681, 25.0, O, 0.62], [1706, 24.4, P, 0.7], [1709.5, 26.8, P, 0.46],
-  [1724, 15.5, P, 0.42], [1731, 24.6, P, 0.97], [1736, 26.4, P, 0.56], [1740, 23.6, P, 0.55], [1749, 24.4, P, 0.9],
-  [1759, 25.8, P, 0.5], [1774, 24.6, P, 0.9], [1789, 24.6, P, 0.62], [1798, 26.0, P, 0.9], [1815, 24.2, P, 0.95],
-  [1837, 26.4, O, 0.55], [1850, 24.4, P, 0.86], [1856, 26.2, P, 0.58], [1866, 24.6, P, 0.94],
-  [1886, 25.6, O, 0.66], [1907, 24.5, P, 0.88], [1924, 26.3, P, 0.52], [1928, 24.7, P, 0.72], [1957, 26.8, O, 0.72],
-  [1975, 24.4, P, 0.78], [1979, 26.1, P, 0.56], [2006, 25.0, P, 0.64], [2031, 26.5, O, 0.6],
-  [2050, 24.6, P, 0.74], [2054, 25.9, P, 0.5],
-  // standard trees in the far hedge
-  [1668, 61.5, O, 0.6], [1717, 62.0, O, 0.5], [1760, 60.9, O, 0.72], [1842, 62.4, O, 0.52],
-  [1926, 61.2, O, 0.66], [2014, 61.8, O, 0.58],
+  [1580, -112, TREE.OAK, 0.63], [1660, 255, TREE.PINE, 0.73],
+  [1818, -168, TREE.OAK, 0.68], [2048, 136, TREE.OAK, 0.67],
+  [2160, -130, TREE.PINE, 0.69], [2168, -139, TREE.PINE, 0.59],
 ];
 
 function rowsFor(world, z0, z1) {
@@ -285,7 +271,7 @@ function buildTrees(world, z0, z1) {
       for (const s of p.streets) if (z > s.z0 - 2 && z < s.z1 + 2 && Math.abs(d - s.d) < s.width / 2 + 1.8) return true;
       for (const l of p.lanes) if (Math.abs(z - l.z) < l.width / 2 + 1.8 && d > Math.min(l.d0, l.d1) && d < Math.max(l.d0, l.d1)) return true;
       for (const house of p.houses) if (Math.hypot(d - house.d, z - house.z) < house.radius + 1) return true;
-      if (Math.hypot(d - p.church.d, z - p.church.z) < 17) return true;
+      if (Math.hypot(d - p.communityHall.d, z - p.communityHall.z) < 17) return true;
     }
     return false;
   }
@@ -403,16 +389,15 @@ function buildTrees(world, z0, z1) {
     }
   }
 
-  // The composed opening (see OPENING_TREES). Placed straight into the list: these are meant to stand
-  // between the line and the lake. The seed picks the prototype within the species (see SPECIES_PROTOS).
+  // The trees at the opening farm yards use fixed positions and species prototypes.
   for (let i = 0; i < OPENING_TREES.length; i++) {
     const [z, d, kind, scale] = OPENING_TREES[i];
     if (z < z0 || z >= z1) continue;
     const x = track.X(z) + d;
     const key = 90001 + i;
     list.push({
-      x, y: terrain.height(x, z, false) - 0.12, z, d, type: kind === O ? TREE.OAK : TREE.POPLAR, scale,
-      yaw: hashFloat(key, 1) * Math.PI * 2, tint: 0.25 + 0.6 * hashFloat(key, 2), seed: kind === O ? 0.0075 : 0.0101,
+      x, y: terrain.height(x, z, false) - 0.12, z, d, type: kind, scale,
+      yaw: hashFloat(key, 1) * Math.PI * 2, tint: 0.25 + 0.6 * hashFloat(key, 2), seed: kind === TREE.OAK ? 0.0075 : 0.0101,
     });
   }
 
@@ -487,7 +472,7 @@ function buildTrees(world, z0, z1) {
     }
   }
 
-  // Gardens and churchyard trees in the towns.
+  // Gardens and community hall trees in the towns.
   for (const seg of world.layout.inRange(z0 - 300, z1 + 300)) {
     if (seg.type !== 'town') continue;
     const plan = terrain.features(seg).plan;
