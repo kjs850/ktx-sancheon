@@ -2,7 +2,7 @@
 
 노을이 지는 가상의 한국 시골을 달리는 KTX-산천 브라우저 데모입니다. 열차를 따라가거나, 콘크리트 고가교를 멀리서 바라보거나, 객실 창가에 앉아 풍경을 볼 수 있습니다.
 
-[브라우저에서 탑승하기](https://kjs850.github.io/ktx-sancheon/) · [감독 모드](https://kjs850.github.io/ktx-sancheon/?director=1)
+[브라우저에서 탑승하기](https://kjs850.github.io/ktx-sancheon/) · [감독 모드](https://kjs850.github.io/ktx-sancheon/?director=1) · [터널 시퀀스](https://kjs850.github.io/ktx-sancheon/?cam=tunnel-entry&director=1)
 
 ![노을 속 전차선 아래를 달리는 KTX-산천](media/ktx-sancheon.jpg)
 

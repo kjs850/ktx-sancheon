@@ -112,12 +112,13 @@ export function createCameraman({ camera, shots, streamer, world, seed = 11 }) {
 
     start(ctx, id, opts) { begin(ctx, id, { ...opts, force: true }); },
 
-    setDirector(ctx, on) {
+    setDirector(ctx, on, fromCurrent = false) {
       director = on;
       plan = null;
       if (on) {
         pending = null;
         rotationAt = 0;
+        if (fromCurrent) return;
         const id = nextInRotation();
         if (id !== rigId) cutTo(ctx, id);
         else { elapsed = 0; duration = rng.range(7, 9); }

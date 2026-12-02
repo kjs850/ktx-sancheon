@@ -413,25 +413,33 @@ export function createShots({ world, consist }) {
     },
   };
 
-  // Both aerial takes use the actual portal positions and the train's distance to them.
+  // Cut points are fractions of the bore so all four takes fit a short tunnel at full speed.
+  const BORE_CUT = 0.23;
+  const RIDGE_CUT = 0.59;
+  const EXIT_CUT = 0.92;
+  const alongBore = (span, fraction) => lerp(span.entry, span.exit, fraction);
+
+  function tunnelPortals(seg) {
+    const [a, b] = terrain.tunnelSpan(seg);
+    return { entry: track.sOfZ(a), exit: track.sOfZ(b) };
+  }
+
+  function nearbyTunnels(c) {
+    const z = track.zOfS(c.sFront);
+    return layout.inRange(z - 500, z + 950)
+      .filter((seg) => seg.type === 'tunnel').map(tunnelPortals);
+  }
+
+  const tunnelCut = (id, span, fraction) => ({
+    id, at: alongBore(span, fraction), options: { span },
+  });
+
   function portalShot(entering) {
     const id = entering ? 'tunnelEntry' : 'tunnel';
-    const exitLead = (speed) => clamp(speed, 12, 84) * 1.35;
-    const lead = entering ? (speed) => clamp(speed, 12, 84) * 2.65 : exitLead;
-
-    function portals(seg) {
-      const [a, b] = terrain.tunnelSpan(seg);
-      return { entry: track.sOfZ(a), exit: track.sOfZ(b) };
-    }
+    const lead = (speed) => clamp(speed, 12, 84) * (entering ? 2.65 : 0.95);
 
     function start(span, speed) {
       return (entering ? span.entry : span.exit) - lead(speed);
-    }
-
-    function nearby(c) {
-      const z = track.zOfS(c.sFront);
-      return layout.inRange(z - 500, z + 950)
-        .filter((seg) => seg.type === 'tunnel').map(portals);
     }
 
     function matches(c, span) {
@@ -442,27 +450,28 @@ export function createShots({ world, consist }) {
 
     const shot = {
       id, label: entering ? 'Tunnel approach' : 'Tunnel exit', minTime: 6.4, maxTime: 7.5,
-      fits: (c) => c.speed >= 3 && nearby(c).some((span) => matches(c, span)),
+      fits: (c) => c.speed >= 3 && nearbyTunnels(c).some((span) => matches(c, span)),
       naturalStart(c) {
-        const span = nearby(c).find((candidate) => start(candidate, c.speed) > c.sFront);
+        const span = nearbyTunnels(c).find((candidate) => start(candidate, c.speed) > c.sFront);
         return span ? start(span, c.speed) : null;
       },
       place(c) {
         const seg = nextSegment('tunnel', track.zOfS(c.sFront) - 500,
-          (candidate) => start(portals(candidate), c.speed) > c.sFront + 6);
-        return seg ? start(portals(seg), c.speed) : null;
+          (candidate) => start(tunnelPortals(candidate), c.speed) > c.sFront + 6);
+        return seg ? start(tunnelPortals(seg), c.speed) : null;
       },
       create(c, rng, options = {}) {
-        const spans = nearby(c);
-        const span = spans.find((candidate) => matches(c, candidate))
+        const spans = nearbyTunnels(c);
+        const span = options.span ?? spans.find((candidate) => matches(c, candidate))
           ?? spans.find((candidate) => start(candidate, c.speed) >= c.sFront - 30);
-        const portal = options.portal ?? (span ? (entering ? span.entry : span.exit) : c.sFront + lead(c.speed));
+        const portal = span ? (entering ? span.entry : span.exit) : c.sFront + lead(c.speed);
         const seed = rng.range(0, 100);
 
         return {
           look: { yaw: 0.8, pitch: 0.6 },
           exposure: entering ? 1.12 : 1,
-          followUp: entering && span ? { id: 'tunnel', at: span.exit - exitLead(c.speed), options: { portal: span.exit } } : null,
+          glare: 0,
+          followUp: entering && span ? tunnelCut('tunnelBore', span, BORE_CUT) : null,
           update(ctx, dt, t, out) {
             const past = ctx.sFront - portal;
             const drift = Math.sin(t * 0.66) * 0.9;
@@ -475,18 +484,20 @@ export function createShots({ world, consist }) {
               consist.pointAlong(portal - lerp(68, 9, closing), 0, 0, 2.5, out.target);
               out.fov = lerp(55, 42, closing);
             } else {
-              // Nose-on reveal. Keep the portal in view for the first cars, then accelerate away with the train.
-              const reveal = smootherstep(-lead(c.speed), 120, past);
-              const retreat = Math.max(0, past - 8) * smoothstep(8, 100, past)
-                + Math.max(0, past - 90) * 0.16;
-              consist.pointAlong(portal + 75 + retreat, 0, lerp(-4.2, 10, reveal) + drift,
-                lerp(48, 42, reveal) + float, out.position);
-              consist.pointAlong(portal + Math.max(0, past - 34) * smoothstep(34, 125, past),
-                0, 0, 2.8, out.target);
-              out.fov = lerp(51, 43, reveal);
+              // Hold the mouth in frame for the headlights, then lift and pull ahead of the train.
+              const reveal = smootherstep(5, 126, past);
+              const retreat = Math.max(0, past - 9) * smoothstep(9, 77, past);
+              const flash = smoothstep(-11, 13, past) * (1 - smoothstep(21, 83, past));
+              consist.pointAlong(portal + 56 + retreat, 0, lerp(1.8, 18, reveal) + drift,
+                lerp(13, 42, reveal) + float, out.position);
+              consist.pointAlong(portal + 1.5 + Math.max(0, past - 22) * smoothstep(22, 97, past),
+                0, 0, lerp(2.7, 3.5, reveal), out.target);
+              this.exposure = 1 + 0.19 * flash;
+              this.glare = 0.30 * flash;
+              out.fov = lerp(31, 45, reveal);
             }
             const ground = terrain.height(out.position.x, out.position.z, false);
-            out.position.y = Math.max(out.position.y, ground + 9);
+            out.position.y = Math.max(out.position.y, ground + (entering ? 9 : 3.5));
             out.roll = 0.012 * Math.sin(t * 0.72 + seed);
             out.near = 0.65;
           },
@@ -498,6 +509,62 @@ export function createShots({ world, consist }) {
 
   const tunnelEntry = portalShot(true);
   const tunnel = portalShot(false);
+
+  function tunnelInsert(inside) {
+    const id = inside ? 'tunnelBore' : 'tunnelRidge';
+    const fraction = inside ? BORE_CUT : RIDGE_CUT;
+    return {
+      id, label: inside ? 'Inside the tunnel' : 'Over the ridge', minTime: 2, maxTime: 2.8,
+      fits(c) {
+        return nearbyTunnels(c).some((span) => Math.abs(c.sFront - alongBore(span, fraction)) < 24);
+      },
+      place(c) {
+        const seg = nextSegment('tunnel', track.zOfS(c.sFront) - 500,
+          (candidate) => alongBore(tunnelPortals(candidate), fraction) > c.sFront + 3);
+        return seg ? alongBore(tunnelPortals(seg), fraction) : null;
+      },
+      create(c, rng, options = {}) {
+        const span = options.span ?? nearbyTunnels(c).find(({ entry, exit }) => c.sFront >= entry && c.sFront < exit);
+        const entry = span?.entry ?? c.sFront - 65;
+        const exit = span?.exit ?? entry + 290;
+        const middle = (entry + exit) / 2;
+        const length = exit - entry;
+        const followUp = span
+          ? tunnelCut(inside ? 'tunnelRidge' : 'tunnel', span, inside ? RIDGE_CUT : EXIT_CUT)
+          : null;
+        const centre = consist.pointAlong(middle, 0, 0, 0);
+        const ridge = terrain.height(centre.x, centre.z, false);
+        return {
+          look: { yaw: 0.55, pitch: 0.42 },
+          followUp,
+          update(ctx, dt, t, out) {
+            if (inside) {
+              const cameraS = Math.min(ctx.sFront + 13, exit - 6);
+              const nose = Math.min(ctx.sFront - 3.2, exit + 28);
+              const shiver = 0.016 * noise.noise1(t * 19, 15);
+              consist.pointAlong(cameraS, 0, 3.15 + shiver, 2.66 + shiver, out.position);
+              consist.pointAlong(nose, 0, -0.15, 2.8, out.target);
+              out.roll = 0.014 * Math.sin(t * 3.6);
+              out.fov = 54;
+              out.near = 0.16;
+            } else {
+              const sweep = smootherstep(0, 4, t);
+              const lateral = Math.max(260, length * 1.23);
+              consist.pointAlong(middle + 125 - 100 * sweep, 0, lateral + 16 * sweep, 0, out.position);
+              const ground = terrain.height(out.position.x, out.position.z, false);
+              out.position.y = Math.max(ground + 94, ridge + 142) + 13 * sweep;
+              out.target.set(centre.x, centre.y + (ridge - centre.y) * 0.55 + 24, centre.z);
+              out.fov = 53;
+              out.near = 1;
+            }
+          },
+        };
+      },
+    };
+  }
+
+  const tunnelBore = tunnelInsert(true);
+  const tunnelRidge = tunnelInsert(false);
 
   // Travel just above the windscreen for the driver's forward view.
   const cab = {
@@ -572,5 +639,5 @@ export function createShots({ world, consist }) {
     return smoothstep(0, 34, Math.min(position.z - a, b - position.z));
   }
 
-  return { list: { drone, trackside, bridge, interior, tunnelEntry, tunnel, cab, inspect }, insideTunnel, eye, lineClear };
+  return { list: { drone, trackside, bridge, interior, tunnelEntry, tunnelBore, tunnelRidge, tunnel, cab, inspect }, insideTunnel, eye, lineClear };
 }

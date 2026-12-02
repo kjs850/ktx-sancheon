@@ -13,7 +13,7 @@ const FRONT = 0.55;           // facade front, metres out from the cut
 const BACK = -1.05;           // facade back, buried in the hill
 const EDGE = 9.95;            // half width; the terrain mesh is cut within 9 m of the line
 const LINING_R = R + 0.035;
-export const LAMP_FREE = 100;  // metres short of the way out with no oil lamp on the shadow-side wall
+export const LAMP_FREE = 100;  // metres short of the way out with no fixture on the shadow-side wall
 const PORTAL_WALL = 0.3;   // a wall like any other to the masonry shader, with fainter lime runs
 const OPEN_BAYS = 2;       // bays inside each mouth with no raised walk
 const RIB_FREE = 34;          // metres short of the way out where the ribs stop and smooth brick runs to the arch
@@ -1184,7 +1184,7 @@ function* buildLining(materials, track, a, b, zRef, emit) {
   }
   yield;
 
-  // oil lamps, placed where the lining shader puts their light
+  // Wall lights, placed where the lining shader puts their pools of light
   for (let k = 0; ; k++) {
     const z = a + 18 + 36 * k;
     if (z > b - 5) break;
@@ -1198,12 +1198,9 @@ function* buildLining(materials, track, a, b, zRef, emit) {
       quad([[u0, v1, za], [u1, v1, za], [u1, v1, zb], [u0, v1, zb]], [0, 1, 0], 3);
       quad([[u0, v0, za], [u1, v0, za], [u1, v0, zb], [u0, v0, zb]], [0, -1, 0], 3);
     };
-    box(u - 0.052, u + 0.052, 2.47, 2.65, z - 0.052, z + 0.052, 5);
-    box(u - 0.1, u + 0.1, 2.65, 2.72, z - 0.1, z + 0.1, 3);
-    box(u - 0.075, u + 0.075, 2.41, 2.47, z - 0.075, z + 0.075, 3);
-    for (const du of [-0.062, 0.062]) for (const dz of [-0.062, 0.062]) box(u + du - 0.007, u + du + 0.007, 2.47, 2.65, z + dz - 0.007, z + dz + 0.007, 3);
-    box(u - 0.064, u + 0.064, 2.555, 2.568, z - 0.064, z + 0.064, 3);
-    box(Math.min(u, s * LINING_R), Math.max(u, s * LINING_R), 2.74, 2.79, z - 0.02, z + 0.02, 3);
+    box(u - 0.058, u + 0.058, 2.49, 2.61, z - 0.34, z + 0.34, 5);
+    box(u - 0.089, u + 0.089, 2.61, 2.69, z - 0.39, z + 0.39, 3);
+    box(Math.min(u, s * LINING_R), Math.max(u, s * LINING_R), 2.63, 2.69, z - 0.17, z + 0.17, 3);
   }
   yield;
   emit(w.geometry(), materials.lining, zRef, { cast: true, name: 'tunnel-lining' });

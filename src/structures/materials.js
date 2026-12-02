@@ -59,7 +59,6 @@ export function createMaterials(ctx, surf, ivyTexture, signs) {
   // ---- state of the nearest tunnel, in render coordinates, for light that spills in from its mouths ----
   const tunnelU = {
     zIn: g(1e7), zOut: g(1e7 + 1),
-    cab: g(new THREE.Vector3(0, -1000, 0)),
     head: g(new THREE.Vector3(0, -1000, 0)),
     engine: g(0),
     inside: g(0),
@@ -512,30 +511,23 @@ export function createMaterials(ctx, surf, ivyTexture, signs) {
     const cold = vec3(0.0068, 0.0105, 0.0172).mul(ghost).mul(deep).mul(tunnelU.floor);
     lit = mix(lit, lit.mul(mix(vec3(0.8), vec3(0.075, 0.09, 0.12), deep)).add(cold), dayEye);
 
-    // Oil lamps in iron brackets every 36 m, on alternate walls (none on the camera's wall near the way out).
+    // Wall fixtures every 36 m. Their pools alternate across the service walkways.
     const cell = floor(l.x.div(36));
     const lampSide = fract(cell.mul(0.5)).mul(4).sub(1);
     const dz = fract(l.x.div(36)).sub(0.5).mul(36);
     const lampOn = select(lampSide.lessThan(0).and(l.y.add(dz).lessThan(LAMP_FREE)), float(0), float(1));
     const lx = l.z.sub(lampSide.mul(4.72)), ly = l.w.sub(2.55);
     const r2 = lx.mul(lx).add(ly.mul(ly)).add(dz.mul(dz));
-    lit = lit.add(c.add(0.012).mul(vec3(1.0, 0.5, 0.17)).mul(float(0.3).div(r2.mul(r2).mul(0.35).add(r2.mul(0.5)).add(0.32))).mul(lampOn));
+    lit = lit.add(c.add(0.012).mul(vec3(1.0, 0.85, 0.63)).mul(float(0.65).div(r2.mul(r2).mul(0.22).add(r2.mul(0.5)).add(0.32))).mul(lampOn));
 
-    // The engine carries its own light: firebox glow from the cab and the headlamp ahead.
-    const cab = positionWorld.sub(tunnelU.cab);
-    const cab2 = dot(cab, cab);
-    lit = lit.add(c.add(0.01).mul(vec3(1.0, 0.36, 0.09)).mul(float(3.6).div(cab2.mul(cab2).mul(0.06).add(cab2).add(5))).mul(tunnelU.engine));
-    // the same fire thrown wide off the steam, on the wall beyond the engine: its black shape stands out on it
-    const beyond = smoothstep(-1.0, 3.6, l.z);
-    lit = lit.add(c.add(0.016).mul(vec3(1.0, 0.52, 0.24)).mul(float(1.5).div(cab2.mul(0.035).add(3))).mul(beyond).mul(tunnelU.engine));
+    // Cool pools from the train's headlights pick up the brick immediately ahead.
     const head = positionWorld.sub(tunnelU.head);
     const reach = max(head.z, 0);
     const spread = length(head.xy).div(reach.mul(0.42).add(2.4));
     const beam = smoothstep(1.1, 0.2, spread).mul(smoothstep(0.5, 5, reach)).mul(exp(reach.mul(-0.05)));
-    lit = lit.add(c.mul(vec3(1.0, 0.78, 0.48)).mul(beam.mul(tunnelU.engine).mul(u.lamps.mul(0.6).add(0.34))));
+    lit = lit.add(c.mul(vec3(0.78, 0.90, 1.0)).mul(beam.mul(tunnelU.engine).mul(u.lamps.mul(0.6).add(0.78))));
 
-    // the flame is brightest low in the glass
-    lit = select(is(5), vec3(1.0, 0.5, 0.13).mul(float(0.7).sub(l.w.sub(2.47).mul(1.6))), lit);
+    lit = select(is(5), vec3(1.0, 0.87, 0.71).mul(0.93), lit);
     // Seen from outside, a little of the evening air hangs in front of the first yards inside a mouth. None
     // of it belongs to the brick deeper in: added there it lifted the dark of the bore to a slate grey.
     const air = atmosphere.aerialAt(positionWorld);

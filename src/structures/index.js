@@ -255,7 +255,6 @@ export async function create(ctx) {
     const z = consist.vehicles[0].position.z;
     const inside = nearTunnel && z > nearTunnel[0] - 4 && z < nearTunnel[1] + 4;
     u.engine.value = inside ? 1 : 0;
-    u.cab.value.set(1e7, 1e7, 1e7);
     u.head.value.set(head.x, head.y, head.z - frame.originZ);
   }
 

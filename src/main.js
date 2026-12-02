@@ -435,7 +435,7 @@ async function boot() {
     setTimeScale(s) { state.timeScale = s; },
     setSpeed(v) { state.speed = clamp(v, 0, MAX_SPEED); },
     setShot(id) { state.timeScale = 1; cameraman.select(camContext(), id); },
-    setDirector(on) { state.timeScale = 1; cameraman.setDirector(camContext(), on); controls.syncDirector(); },
+    setDirector(on, fromCurrent = false) { state.timeScale = 1; cameraman.setDirector(camContext(), on, fromCurrent); controls.syncDirector(); },
     info: () => ({
       shot: cameraman.shotId, director: cameraman.director, travelling: cameraman.travelling, s: state.sFront,
       z: track.zOfS(state.sFront), speed: state.speed, tod: tod.t, camera: cameraman.truePosition.toArray(),
@@ -484,6 +484,8 @@ async function boot() {
     bridge: { shot: 'bridge', time: 0.17, at: 3.5, seed: 3 },
     interior: { shot: 'interior', time: 0.14, at: 2.5, seed: 3, variant: 0, side: 1, bay: 3 },
     'tunnel-entry': { shot: 'tunnelEntry', time: 0.16, at: 0.45, seed: 2 },
+    'tunnel-bore': { shot: 'tunnelBore', time: 0.16, at: 0.5, seed: 2 },
+    'tunnel-ridge': { shot: 'tunnelRidge', time: 0.16, at: 0.5, seed: 2 },
     tunnel: { shot: 'tunnel', time: 0.16, at: 0.50, seed: 2 },
     // The opening again at sunset, a little lower, so the engine stands dark against the burning haze.
     sunset: { shot: 'drone', time: 0.36, at: 3, ...OPENING, lat0: 19.5, lat1: 18, up0: 3.5, up1: 3.2, fov: 34, place: [0.665, 0.5, 0.66, 0.51], base: START_Z },
@@ -495,7 +497,7 @@ async function boot() {
   };
   window.__ride.presets = PRESETS;
   Object.assign(window.__worldTaste, {
-    cameras:['hero', 'drone', 'trackside', 'bridge', 'interior', 'tunnel-entry', 'tunnel', 'sunset', 'dusk', 'dusk-interior', 'cab', 'dusk-cab', 'motion'],
+    cameras:['hero', 'drone', 'trackside', 'bridge', 'interior', 'tunnel-entry', 'tunnel-bore', 'tunnel-ridge', 'tunnel', 'sunset', 'dusk', 'dusk-interior', 'cab', 'dusk-cab', 'motion'],
     setCamera: (name) => window.__ride.compose({ ...PRESETS[name] }),
     setTimeScale: (s) => { state.timeScale = s; },
   });
@@ -510,8 +512,9 @@ async function boot() {
   readyResolve({ ms: Math.round(performance.now() - started) });
 
   const startCamera = params.get('cam');
-  if (startCamera && PRESETS[startCamera]) window.__ride.compose({ ...PRESETS[startCamera], keepRunning: true });
-  if (params.get('director') === '1') window.__ride.setDirector(true);
+  const preset = PRESETS[startCamera];
+  if (preset) await window.__ride.compose({ ...preset, keepRunning: true });
+  if (params.get('director') === '1') window.__ride.setDirector(true, Boolean(preset));
 }
 
 boot().catch((error) => { loader.remove(); readyReject(error); showFailure(error); });
