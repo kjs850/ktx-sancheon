@@ -1,4 +1,4 @@
-// The five cinematic rigs and the driver's view. Each one knows when the world suits it (`fits`), where to send
+// The cinematic rigs and the driver's view. Each one knows when the world suits it (`fits`), where to send
 // the train if it does not (`place`), and how to move while it is on screen (`create(...).update`).
 // All positions are true world coordinates; the cameraman applies the floating origin.
 import * as THREE from 'three/webgpu';
@@ -413,177 +413,91 @@ export function createShots({ world, consist }) {
     },
   };
 
-  // ---------------------------------------------------------------- out of the dark into the sun
-  function tunnelExitNear(s) {
-    const z = track.zOfS(s);
-    for (const seg of layout.inRange(z - 500, z + 500)) {
-      if (seg.type !== 'tunnel') continue;
+  // Both aerial takes use the actual portal positions and the train's distance to them.
+  function portalShot(entering) {
+    const id = entering ? 'tunnelEntry' : 'tunnel';
+    const exitLead = (speed) => clamp(speed, 12, 84) * 1.35;
+    const lead = entering ? (speed) => clamp(speed, 12, 84) * 2.65 : exitLead;
+
+    function portals(seg) {
       const [a, b] = terrain.tunnelSpan(seg);
-      const s0 = track.sOfZ(a), s1 = track.sOfZ(b);
-      if (s > s0 + 20 && s < s1) return { seg, s0, s1 };
+      return { entry: track.sOfZ(a), exit: track.sOfZ(b) };
     }
-    return null;
-  }
-  // The shot opens with the engine still this far back in the dark: about two seconds to the mouth.
-  const exitLead = (speed) => clamp(speed, 10, 30) * 2.0;
 
-  // The exit shot, keyed to `past`, the metres the engine's front has gone beyond the way out (negative while
-  // it is still inside). Keying on distance, not time, makes it hold at any speed. The camera stands low in the
-  // cutting on the sun side, so the low sun comes from over its shoulder, and looks back at the portal: first
-  // the black mouth and the headlamp coming; then the engine breaks out of it into the sun, its smokebox and
-  // flank turning to gold against the dark, while the camera backs away just ahead of it and swings wide.
-  //   [past, camera metres beyond the portal, camera lateral (+ = sun side), camera height above rail,
-  //    aim metres beyond the portal, aim lateral, aim height, lens]
-  const EXIT = [
-    [-100, 45.5, 2.6, 2.05, 0, -0.1, 3.5, 23.5],
-    [-40, 43.5, 2.65, 1.95, 0, -0.1, 3.45, 23.5],
-    [-12, 41.0, 2.85, 1.8, 0, -0.05, 3.4, 23],
-    [4, 40.0, 3.2, 1.7, 2.5, 0.1, 3.3, 23],
-    [18, 41.5, 3.9, 1.8, 10, 0.15, 3.2, 25],
-    [30, 47.0, 4.5, 2.05, 21.5, 0.2, 3.1, 26.5],
-    [46, 60.0, 5.3, 2.25, 37.5, 0.3, 3.05, 29],
-    [66, 78.0, 6.8, 2.5, 58, 0.35, 3.0, 32],
-    [96, 106.5, 9.2, 2.85, 89, 0.2, 2.95, 35],
-    [140, 149.5, 11.5, 3.3, 134, 0, 2.95, 38],
-    // (held level and at the engine's own pace into the end, so the run-on past it joins without a bump)
-    [190, 199.5, 11.5, 3.3, 184, 0, 2.95, 38],
-  ];
-  // The eye as the engine comes out: [past, exposure, glare]. Adapted to the dark of the mouth, then dazzled
-  // as the sunlit engine and its steam burst out into view, then settling as the eye closes down.
-  const EYE = [
-    [-100, 1.2, 0.0], [-14, 1.24, 0.05], [6, 1.65, 0.35], [22, 2.85, 1.0], [36, 2.5, 0.92],
-    [56, 1.76, 0.55], [84, 1.36, 0.35], [150, 1.1, 0.2],
-  ];
-  /** Catmull-Rom through uneven keys, so the camera never jerks as it passes one. Writes columns 1.. to out. */
-  function keyed(keys, x, out) {
-    const last = keys.length - 1;
-    const t = clamp(x, keys[0][0], keys[last][0]);
-    let i = 0;
-    while (i < last - 1 && t > keys[i + 1][0]) i++;
-    const p1 = keys[i], p2 = keys[i + 1], p0 = keys[Math.max(0, i - 1)], p3 = keys[Math.min(last, i + 2)];
-    const span = p2[0] - p1[0], u = (t - p1[0]) / span, u2 = u * u, u3 = u2 * u;
-    for (let c = 1; c < p1.length; c++) {
-      const m1 = i > 0 ? ((p2[c] - p0[c]) / (p2[0] - p0[0])) * span : 0;
-      const m2 = i < last - 1 ? ((p3[c] - p1[c]) / (p3[0] - p1[0])) * span : p2[c] - p1[c];
-      out[c - 1] = (2 * u3 - 3 * u2 + 1) * p1[c] + (u3 - 2 * u2 + u) * m1 + (-2 * u3 + 3 * u2) * p2[c] + (u3 - u2) * m2;
+    function start(span, speed) {
+      return (entering ? span.entry : span.exit) - lead(speed);
     }
-    return out;
-  }
-  const pose = new Array(7).fill(0);
-  const eyeOut = [1, 0];
 
-  /** The bores around arc position s, [in, out], in order. Refreshed only after real travel: nothing per frame. */
-  function createBores() {
-    const spans = [];
-    let centre = -1e9;
-    return (s) => {
-      if (Math.abs(s - centre) > 300) {
-        centre = s;
-        spans.length = 0;
-        const z = track.zOfS(s);
-        for (const seg of layout.inRange(z - 900, z + 900)) {
-          if (seg.type !== 'tunnel') continue;
-          const [a, b] = terrain.tunnelSpan(seg);
-          spans.push([track.sOfZ(a), track.sOfZ(b)]);
-        }
-        spans.sort((p, q) => p[0] - q[0]);
-      }
-      return spans;
+    function nearby(c) {
+      const z = track.zOfS(c.sFront);
+      return layout.inRange(z - 500, z + 950)
+        .filter((seg) => seg.type === 'tunnel').map(portals);
+    }
+
+    function matches(c, span) {
+      const gap = (entering ? span.entry : span.exit) - c.sFront;
+      const ideal = lead(c.speed);
+      return gap > ideal * 0.7 && gap < ideal * 1.25;
+    }
+
+    const shot = {
+      id, label: entering ? 'Tunnel approach' : 'Tunnel exit', minTime: 6.4, maxTime: 7.5,
+      fits: (c) => c.speed >= 3 && nearby(c).some((span) => matches(c, span)),
+      naturalStart(c) {
+        const span = nearby(c).find((candidate) => start(candidate, c.speed) > c.sFront);
+        return span ? start(span, c.speed) : null;
+      },
+      place(c) {
+        const seg = nextSegment('tunnel', track.zOfS(c.sFront) - 500,
+          (candidate) => start(portals(candidate), c.speed) > c.sFront + 6);
+        return seg ? start(portals(seg), c.speed) : null;
+      },
+      create(c, rng, options = {}) {
+        const spans = nearby(c);
+        const span = spans.find((candidate) => matches(c, candidate))
+          ?? spans.find((candidate) => start(candidate, c.speed) >= c.sFront - 30);
+        const portal = options.portal ?? (span ? (entering ? span.entry : span.exit) : c.sFront + lead(c.speed));
+        const seed = rng.range(0, 100);
+
+        return {
+          look: { yaw: 0.8, pitch: 0.6 },
+          exposure: entering ? 1.12 : 1,
+          followUp: entering && span ? { id: 'tunnel', at: span.exit - exitLead(c.speed), options: { portal: span.exit } } : null,
+          update(ctx, dt, t, out) {
+            const past = ctx.sFront - portal;
+            const drift = Math.sin(t * 0.66) * 0.9;
+            const float = 0.36 * noise.noise1(t * 0.83, seed);
+            if (entering) {
+              // Behind the train and high over the approach, moving toward the cut as the cars disappear.
+              const closing = smootherstep(-lead(c.speed), 65, past);
+              consist.pointAlong(portal - lerp(140, 61, closing), 0, lerp(9, 4.5, closing) + drift,
+                lerp(102, 58, closing) + float, out.position);
+              consist.pointAlong(portal - lerp(68, 9, closing), 0, 0, 2.5, out.target);
+              out.fov = lerp(55, 42, closing);
+            } else {
+              // Nose-on reveal. Keep the portal in view for the first cars, then accelerate away with the train.
+              const reveal = smootherstep(-lead(c.speed), 120, past);
+              const retreat = Math.max(0, past - 8) * smoothstep(8, 100, past)
+                + Math.max(0, past - 90) * 0.16;
+              consist.pointAlong(portal + 75 + retreat, 0, lerp(-4.2, 10, reveal) + drift,
+                lerp(48, 42, reveal) + float, out.position);
+              consist.pointAlong(portal + Math.max(0, past - 34) * smoothstep(34, 125, past),
+                0, 0, 2.8, out.target);
+              out.fov = lerp(51, 43, reveal);
+            }
+            const ground = terrain.height(out.position.x, out.position.z, false);
+            out.position.y = Math.max(out.position.y, ground + 9);
+            out.roll = 0.012 * Math.sin(t * 0.72 + seed);
+            out.near = 0.65;
+          },
+        };
+      },
     };
+    return shot;
   }
 
-  const tunnel = {
-    id: 'tunnel', label: 'Out of the tunnel', minTime: 8.2, maxTime: 9.6,
-    fits(c) {
-      const hit = tunnelExitNear(c.sFront);
-      if (!hit || c.speed < 3) return false;
-      const gap = hit.s1 - c.sFront;
-      return gap > exitLead(c.speed) * 0.7 && gap < exitLead(c.speed) * 1.25;
-    },
-    place(c) {
-      const z = track.zOfS(c.sFront);
-      const seg = nextSegment('tunnel', z - 200, (q) => track.sOfZ(terrain.tunnelSpan(q)[1]) - exitLead(c.speed) > c.sFront + 60);
-      return seg ? track.sOfZ(terrain.tunnelSpan(seg)[1]) - exitLead(c.speed) : null;
-    },
-    naturalStart(c) {
-      const z = track.zOfS(c.sFront);
-      for (const seg of layout.inRange(z - 100, z + 900)) {
-        if (seg.type !== 'tunnel') continue;
-        const s = track.sOfZ(terrain.tunnelSpan(seg)[1]) - exitLead(c.speed);
-        if (s > c.sFront) return s;
-      }
-      return null;
-    },
-    create(c, rng) {
-      const speed = Math.max(8, c.speed);
-      const hit = tunnelExitNear(c.sFront) || tunnelExitNear(tunnel.place(c) ?? c.sFront);
-      let exitS = hit ? hit.s1 : c.sFront + exitLead(speed);
-      const bores = createBores();
-      const seed = rng.range(0, 100);
-      // The telegraph poles stand on the camera's side here: none from the mouth to well past the take, and past
-      // where a take left running (manual mode) crosses back over their line. (A new array for each way out:
-      // the lineside notices a change by identity.)
-      let clearPoles = null, cleared = null;
-      const clearAt = (s) => {
-        cleared = s;
-        clearPoles = [track.zOfS(s) - 8, track.zOfS(s + 440)];
-      };
-      clearAt(exitS);
-      return {
-        look: { yaw: Math.PI, pitch: 0.6 },
-        get clearPoles() { return clearPoles; },
-        get exitS() { return exitS; },
-        /** The eye for this move (main.js): an exposure multiplier, and 0..1 of extra glare off bright things. */
-        exposure: 1,
-        glare: 0,
-        update(ctx, dt, t, out) {
-          // Manual mode only: once this way out is long past and the engine nears the next tunnel, the take
-          // starts again outside that tunnel's way out (a plain cut; no camera could follow it through the hill).
-          for (const [a, b] of bores(ctx.sFront)) {
-            if (b > exitS + 1 && ctx.sFront > a - 30 && ctx.sFront < b - 30) { exitS = b; break; }
-          }
-          if (exitS !== cleared) clearAt(exitS);
-          const past = ctx.sFront - exitS;
-          keyed(EXIT, past, pose);
-          let ahead = pose[0], side = pose[1], high = pose[2], aimAhead = pose[3];
-          const aimSide = pose[4], aimHigh = pose[5], lens = pose[6];
-          // Waiting long for the engine (manual mode), it creeps in toward the mouth rather than standing dead.
-          ahead += clamp(EXIT[0][0] - past, 0, 260) * 0.03;
-          // Past the last key (manual mode) the camera runs on beside the engine, then draws in to ride just
-          // inside the lineside, high enough to clear parapets, platforms and fences.
-          const run = Math.max(0, past - EXIT[EXIT.length - 1][0]);
-          if (run > 0) {
-            const settle = smootherstep(30, 260, run);
-            ahead += run;
-            aimAhead += run;
-            side = lerp(side, -5.2, settle);
-            high = lerp(high, 4.6, settle);
-          }
-          consist.pointAlong(exitS + ahead, 0, side, high, out.position);
-          consist.pointAlong(exitS + aimAhead, 0, aimSide, aimHigh, out.target);
-
-          // a camera held low beside the line: it breathes, and shudders as the engine bears down on it
-          const near = smoothstep(34, 9, ahead - past) * smoothstep(-6, 14, past) * Math.min(1, ctx.speed / 18);
-          out.position.x += 0.01 * (0.35 + near) * noise.noise1(t * 6.1, seed) + 0.009 * near * noise.noise1(t * 17, seed + 4);
-          out.position.y += 0.012 * (0.35 + near) * noise.noise1(t * 7.7, seed + 1) + 0.01 * near * noise.noise1(t * 19, seed + 5);
-          out.target.y += 0.025 * (0.3 + near) * noise.noise1(t * 5.3, seed + 2) + 0.026 * near * noise.noise1(t * 15, seed + 6);
-          out.roll = 0.0022 * (0.3 + near) * noise.noise1(t * 4.1, seed + 3);
-
-          // never under the turf
-          if (!terrain.lineStateAt(out.position.z).tunnel) {
-            const floor = terrain.height(out.position.x, out.position.z, false) + 0.7;
-            const over = out.position.y - floor;           // a soft floor: eased into, never struck
-            if (over < 1.5) out.position.y = floor + Math.log1p(Math.exp(over * 6)) / 6;
-          }
-          keyed(EYE, past, eyeOut);
-          this.exposure = eyeOut[0];
-          this.glare = Math.max(0, eyeOut[1]);
-          out.fov = lens;
-          out.near = 0.3;
-        },
-      };
-    },
-  };
+  const tunnelEntry = portalShot(true);
+  const tunnel = portalShot(false);
 
   // Travel just above the windscreen for the driver's forward view.
   const cab = {
@@ -658,5 +572,5 @@ export function createShots({ world, consist }) {
     return smoothstep(0, 34, Math.min(position.z - a, b - position.z));
   }
 
-  return { list: { drone, trackside, bridge, interior, tunnel, cab, inspect }, insideTunnel, eye, lineClear };
+  return { list: { drone, trackside, bridge, interior, tunnelEntry, tunnel, cab, inspect }, insideTunnel, eye, lineClear };
 }

@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 import { Rng } from '../core/rng.js';
 import { clamp } from '../core/math.js';
 
-const ROTATION = ['drone', 'trackside', 'bridge', 'interior', 'tunnel', 'drone', 'trackside', 'interior'];
+const ROTATION = ['drone', 'trackside', 'bridge', 'interior', 'tunnelEntry', 'drone', 'trackside', 'interior'];
 const MAX_WAIT = 7;   // seconds to wait for the destination to stream in before giving up
 
 export function createCameraman({ camera, shots, streamer, world, seed = 11 }) {
@@ -19,7 +19,7 @@ export function createCameraman({ camera, shots, streamer, world, seed = 11 }) {
   let elapsed = 0;
   let duration = 9;
   let director = false;
-  let plan = null;         // director: next shot { id, teleport: s|null }
+  let plan = null;         // director: next shot { id, teleport: s|null, at?: s }
   let pending = null;      // a jump that is waiting for the world to arrive
   let rotationAt = 0;
   let cutCount = 0;
@@ -60,18 +60,23 @@ export function createCameraman({ camera, shots, streamer, world, seed = 11 }) {
 
   /** Decide the shot after this one, early enough to preload wherever it takes place. */
   function makePlan(ctx) {
+    const paired = rig.followUp;
+    if (paired && ctx.speed >= 18 && paired.at > ctx.sFront) {
+      plan = { ...paired, teleport: null };
+      return;
+    }
     let id = nextInRotation();
     if (id === rigId) id = nextInRotation();
     const spec = shots.list[id];
     const later = { sFront: ctx.sFront + ctx.speed * duration, speed: ctx.speed };
-    // A tunnel exit or viaduct coming up on its own is better than jumping: time the cut to it.
-    for (const natural of ['tunnel', 'bridge']) {
+    // Schedule the cut ahead of naturally approaching portals and viaducts.
+    for (const natural of ['tunnelEntry', 'bridge']) {
       if (natural === rigId) continue;
       const start = shots.list[natural].naturalStart({ sFront: ctx.sFront, speed: ctx.speed });
       if (start === null || ctx.speed < 5) continue;
       const wait = (start - ctx.sFront) / ctx.speed;
       if (wait > 5.6 && wait < 10.8) {
-        duration = wait;
+        duration = elapsed + wait;
         if (natural !== id) rotationAt--;
         plan = { id: natural, teleport: null };
         return;
@@ -86,6 +91,7 @@ export function createCameraman({ camera, shots, streamer, world, seed = 11 }) {
   function directorCut(ctx) {
     const chosen = plan || { id: nextInRotation(), teleport: null };
     plan = null;
+    if (chosen.at !== undefined) { begin(ctx, chosen.id, chosen.options); return; }
     const spec = shots.list[chosen.id];
     if (spec.fits(ctx)) { cutTo(ctx, chosen.id, {}, null); return; }
     const s = chosen.teleport ?? spec.place(ctx);
@@ -156,7 +162,12 @@ export function createCameraman({ camera, shots, streamer, world, seed = 11 }) {
       elapsed += dt;
       if (director && !pending) {
         if (!plan && elapsed > 0.6) makePlan(ctx);
-        if (elapsed >= duration) directorCut(ctx);
+        if (plan?.at !== undefined && ctx.speed >= 18) {
+          if (ctx.sFront >= plan.at) directorCut(ctx);
+        } else {
+          if (plan?.at !== undefined) plan = null;
+          if (elapsed >= duration) directorCut(ctx);
+        }
       }
       if (!director && !pending && rigId === 'trackside' && rig.rearm?.(ctx)) elapsed = 0;
       if (!pending) streamer.setFocus(...(plan && plan.teleport !== null ? [track.zOfS(ctx.sFront), track.zOfS(plan.teleport)] : [track.zOfS(ctx.sFront)]));

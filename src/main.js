@@ -483,7 +483,8 @@ async function boot() {
     trackside: { shot: 'trackside', time: 0.12, at: 'pass', seed: 4, base: 1500 },
     bridge: { shot: 'bridge', time: 0.17, at: 3.5, seed: 3 },
     interior: { shot: 'interior', time: 0.14, at: 2.5, seed: 3, variant: 0, side: 1, bay: 3 },
-    tunnel: { shot: 'tunnel', time: 0.12, at: 3.8, seed: 2 },
+    'tunnel-entry': { shot: 'tunnelEntry', time: 0.16, at: 0.45, seed: 2 },
+    tunnel: { shot: 'tunnel', time: 0.16, at: 0.50, seed: 2 },
     // The opening again at sunset, a little lower, so the engine stands dark against the burning haze.
     sunset: { shot: 'drone', time: 0.36, at: 3, ...OPENING, lat0: 19.5, lat1: 18, up0: 3.5, up1: 3.2, fov: 34, place: [0.665, 0.5, 0.66, 0.51], base: START_Z },
     dusk: { shot: 'trackside', time: 0.7, at: 'pass', seed: 12, base: 4300 },
@@ -494,7 +495,7 @@ async function boot() {
   };
   window.__ride.presets = PRESETS;
   Object.assign(window.__worldTaste, {
-    cameras:['hero', 'drone', 'trackside', 'bridge', 'interior', 'tunnel', 'sunset', 'dusk', 'dusk-interior', 'cab', 'dusk-cab', 'motion'],
+    cameras:['hero', 'drone', 'trackside', 'bridge', 'interior', 'tunnel-entry', 'tunnel', 'sunset', 'dusk', 'dusk-interior', 'cab', 'dusk-cab', 'motion'],
     setCamera: (name) => window.__ride.compose({ ...PRESETS[name] }),
     setTimeScale: (s) => { state.timeScale = s; },
   });

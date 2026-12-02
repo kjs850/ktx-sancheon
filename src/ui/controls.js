@@ -1,7 +1,7 @@
 // Keyboard, mouse, touch, and the short on-screen label. Director mode and ?hud=0 show nothing at all.
-const HINT = 'C driver\'s cab · D director · 1–5 cameras · drag to look · W / S speed · H photo mode · M sound · ? shows this again';
-const SHOT_KEYS = { Digit1: 'drone', Digit2: 'trackside', Digit3: 'bridge', Digit4: 'interior', Digit5: 'tunnel' };
-const SHOT_NAMES = { drone: '1  Drone', trackside: '2  Trackside', bridge: '3  Viaduct', interior: '4  Window seat', tunnel: '5  Tunnel exit' };
+const HINT = 'C driver\'s cab · D director · 1–6 cameras · drag to look · W / S speed · H photo mode · M sound · ? shows this again';
+const SHOT_KEYS = { Digit1: 'drone', Digit2: 'trackside', Digit3: 'bridge', Digit4: 'interior', Digit5: 'tunnel', Digit6: 'tunnelEntry' };
+const SHOT_NAMES = { drone: '1  Drone', trackside: '2  Trackside', bridge: '3  Viaduct', interior: '4  Window seat', tunnel: '5  Tunnel exit', tunnelEntry: '6  Tunnel approach' };
 const CLICK_SLOP = 6;   // pixels a press may wander and still count as a click or a tap
 
 export function createControls({ element, hud, onGesture, onSelect, onCab, onDirector, onMute, onLook, isDirector, isPhoto, onPhoto, onLeavePhoto }) {
