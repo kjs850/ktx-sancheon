@@ -1,5 +1,7 @@
 # KTX-산천
 
+**한국어** · [English](README.en.md)
+
 호남고속선 익산–정읍 일대의 풍경을 참고한 KTX-산천 브라우저 데모입니다. 열차를 따라가거나, 콘크리트 고가교를 멀리서 바라보거나, 객실 창가에 앉아 풍경을 볼 수 있습니다.
 
 [브라우저에서 탑승하기](https://kjs850.github.io/ktx-sancheon/) · [호남평야 드론 뷰](https://kjs850.github.io/ktx-sancheon/?cam=honam) · [감독 모드](https://kjs850.github.io/ktx-sancheon/?director=1) · [터널 시퀀스](https://kjs850.github.io/ktx-sancheon/?cam=tunnel-entry&director=1)
